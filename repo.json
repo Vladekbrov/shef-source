@@ -3,6 +3,16 @@
  "description": "Порты классических твиков под jinsb.",
  "packages": [
   {
+   "id": "com.shef.batterytint",
+   "name": "BatteryTint",
+   "version": "1.0",
+   "author": "Shef",
+   "description": "Красит индикатор батареи в строке состояния (по мотивам Vivy 2 с CyPwn).",
+   "section": "Status Bar",
+   "file": "packages/com.shef.batterytint-1.0.json",
+   "sha256": "539db42d3256ec30c855c3f4a276aad6a3ecc87c2494c1e26753accda8b111f4"
+  },
+  {
    "id": "com.shef.carriertext",
    "name": "CarrierText",
    "version": "1.0",
