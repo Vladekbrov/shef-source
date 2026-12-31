@@ -3,13 +3,24 @@
  "description": "Порты классических твиков под jinsb.",
  "packages": [
   {
+   "id": "com.shef.carriertext",
+   "name": "CarrierText",
+   "version": "1.0",
+   "author": "Shef",
+   "description": "Показывает свой текст вместо имени оператора в строке состояния (порт идеи Zeppelin).",
+   "section": "Status Bar",
+   "file": "packages/com.shef.carriertext-1.0.json",
+   "sha256": "74481afbcd8cd9c03b4af91055356679cba93449f83f731d636a285ec00878ff"
+  },
+  {
    "id": "com.shef.nobadges",
    "name": "NoBadges",
    "version": "1.0",
    "author": "Shef",
    "description": "Скрывает красные бейджи с числами на иконках домашнего экрана.",
    "section": "Home Screen",
-   "file": "packages/com.shef.nobadges-1.0.json"
+   "file": "packages/com.shef.nobadges-1.0.json",
+   "sha256": "33fad1f12c0f87bb9a90822038b77c8fca4e8275e6c03ab719cf1399d4da0181"
   }
  ]
 }
