@@ -25,6 +25,17 @@
    "icon": "icons/com.shef.carriertext.png"
   },
   {
+   "id": "com.shef.extdisplay",
+   "name": "ExtDisplay",
+   "version": "0.1",
+   "author": "Shef",
+   "description": "Внешний экран по USB-C: следит за подключением монитора и пишет в лог, что о нём сообщает iOS.",
+   "section": "Display",
+   "file": "packages/com.shef.extdisplay-0.1.json",
+   "sha256": "1678515f1c832b5828fe39b03f978af33374a9d7aa052112c7dd41e64464a723",
+   "icon": "icons/com.shef.extdisplay.png"
+  },
+  {
    "id": "com.shef.nobadges",
    "name": "NoBadges",
    "version": "1.0",
@@ -34,6 +45,50 @@
    "file": "packages/com.shef.nobadges-1.0.json",
    "sha256": "33fad1f12c0f87bb9a90822038b77c8fca4e8275e6c03ab719cf1399d4da0181",
    "icon": "icons/com.shef.nobadges.png"
+  },
+  {
+   "id": "com.shef.nobattery",
+   "name": "NoBattery",
+   "version": "1.0",
+   "author": "Shef",
+   "description": "Скрывает значок батареи в строке состояния, процент остаётся.",
+   "section": "Status Bar",
+   "file": "packages/com.shef.nobattery-1.0.json",
+   "sha256": "9a53767b34fac74f7ee0edc0b81980306a730673e7f38a2b0f23d2db65a71952",
+   "icon": "icons/com.shef.nobattery.png"
+  },
+  {
+   "id": "com.shef.nobolt",
+   "name": "NoBolt",
+   "version": "1.0",
+   "author": "Shef",
+   "description": "Скрывает молнию внутри значка батареи при зарядке.",
+   "section": "Status Bar",
+   "file": "packages/com.shef.nobolt-1.0.json",
+   "sha256": "67ce64f41f622f3dea4c519ce50c55958c977c98886cb05de027f99d1aab2067",
+   "icon": "icons/com.shef.nobolt.png"
+  },
+  {
+   "id": "com.shef.noclock",
+   "name": "NoClock",
+   "version": "1.0",
+   "author": "Shef",
+   "description": "Убирает время из строки состояния.",
+   "section": "Status Bar",
+   "file": "packages/com.shef.noclock-1.0.json",
+   "sha256": "2599901e201c1bf24defde93d55dc494cc26620dfc272788b99f3215a55beb65",
+   "icon": "icons/com.shef.noclock.png"
+  },
+  {
+   "id": "com.shef.nostatusbar",
+   "name": "NoStatusBar",
+   "version": "1.0",
+   "author": "Shef",
+   "description": "Полностью скрывает строку состояния на домашнем экране и в приложениях.",
+   "section": "Status Bar",
+   "file": "packages/com.shef.nostatusbar-1.0.json",
+   "sha256": "8d2c5c6709d9b6a31e21814629a2befd9e18c5d70d2c5741cd573f4ec80c8cda",
+   "icon": "icons/com.shef.nostatusbar.png"
   }
  ],
  "icon": "icon.png"

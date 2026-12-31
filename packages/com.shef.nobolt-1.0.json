@@ -1,0 +1,10 @@
+{
+ "id": "com.shef.nobolt",
+ "name": "NoBolt",
+ "version": "1.0",
+ "author": "Shef",
+ "description": "Скрывает молнию внутри значка батареи при зарядке.",
+ "section": "Status Bar",
+ "prefs": [],
+ "script": "// NoBolt — hides the charging lightning bolt inside the battery icon.\n// The battery view asks _shouldShowBolt before it draws the bolt: answer \"no\".\n\nfor (const name of [\"_UIBatteryView\", \"_UIStaticBatteryView\"]) {\n  if (!cls(name)) continue;\n  hook(name, \"_shouldShowBolt\", (self, orig) => 0);\n  log(\"NoBolt: hooked \" + name);\n}\nlog(\"NoBolt: ready\");\n"
+}
