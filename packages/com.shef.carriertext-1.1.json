@@ -1,0 +1,21 @@
+{
+ "id": "com.shef.carriertext",
+ "name": "CarrierText",
+ "version": "1.1",
+ "author": "Shef",
+ "description": "Показывает свой текст вместо имени оператора в строке состояния (порт идеи Zeppelin).",
+ "section": "Status Bar",
+ "prefs": [
+  {
+   "key": "text",
+   "title": "Carrier text",
+   "kind": "text",
+   "default": "Shef"
+  },
+  {
+   "kind": "note",
+   "title": "Shown instead of the carrier name; empty keeps the carrier."
+  }
+ ],
+ "script": "// CarrierText — your text instead of the carrier name in the status bar.\nlet orig = null, shown = null;\nconst seen = {};\nconst want = () => { const t = pref(\"text\"); return (typeof t === \"string\" && t.length > 0) ? t : null; };\n\nfunction inCellular(v) {\n  let s = v;\n  for (let i = 0; i < 6 && s; i++) {\n    const c = String(s.class());\n    if (c.indexOf(\"Cellular\") >= 0 || c.indexOf(\"Carrier\") >= 0) return true;\n    s = s.superview();\n  }\n  return false;\n}\n\nfunction paint() {\n  const w = want();\n  for (const v of views(\"_UIStatusBarStringView\")) {\n    const t = v.text();\n    if (typeof t !== \"string\" || t === \"\") continue;\n    if (t === shown || (orig !== null && t === orig)) {\n      const n = w || orig;\n      if (n && t !== n) v.setText_(n);\n    }\n  }\n  shown = w;\n}\n\nfor (const n of [\"_UIStatusBarDataCellularEntry\", \"STUIStatusBarDataCellularEntry\"]) {\n  if (!cls(n)) continue;\n  hook(n, \"setString:\", (s, o, val) => {\n    const w = want();\n    if (typeof val === \"string\" && val.length > 0 && val !== w) orig = val;\n    if (w) { shown = w; o(w); } else o(val);\n  });\n  log(\"CarrierText: hooked \" + n);\n}\n\nfor (const n of [\"_UIStatusBarStringView\", \"STUIStatusBarStringView\"]) {\n  if (!cls(n)) { log(\"CarrierText: no class \" + n); continue; }\n  hook(n, \"setText:\", (s, o, t) => {\n    const w = want();\n    if (w && typeof t === \"string\" && t.length > 0 && (t === orig || inCellular(s))) {\n      orig = orig || t;\n      shown = w;\n      o(w);\n      return;\n    }\n    if (typeof t === \"string\" && t.length > 0 && t.length < 24 && !seen[t] && Object.keys(seen).length < 24) {\n      seen[t] = 1;\n      log(\"CarrierText: text '\" + t + \"' class \" + String(s.class()) + \" sup \" + (s.superview() ? String(s.superview().class()) : \"-\"));\n    }\n    o(t);\n  });\n  log(\"CarrierText: view \" + n);\n}\n\nonPrefs(paint);\nonSwitch(paint);\nevery(5, paint);\nlog(\"CarrierText: ready \" + (cls(\"_UIStatusBarStringView\") ? \"1\" : \"0\") + (cls(\"STUIStatusBarStringView\") ? \"1\" : \"0\") + (cls(\"_UIStatusBarDataCellularEntry\") ? \"1\" : \"0\") + (cls(\"STUIStatusBarDataCellularEntry\") ? \"1\" : \"0\"));\n"
+}

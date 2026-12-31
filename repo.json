@@ -16,12 +16,12 @@
   {
    "id": "com.shef.carriertext",
    "name": "CarrierText",
-   "version": "1.0",
+   "version": "1.1",
    "author": "Shef",
    "description": "Показывает свой текст вместо имени оператора в строке состояния (порт идеи Zeppelin).",
    "section": "Status Bar",
-   "file": "packages/com.shef.carriertext-1.0.json",
-   "sha256": "d378477a0f9dc7fbe986f1d23f73aa25dbb0354935f98fb4b9524cd0b44c3d8f",
+   "file": "packages/com.shef.carriertext-1.1.json",
+   "sha256": "5d89edecbbb9422d0d9400f6678c99e11a609a7f0f6d1f03581070743b1b08aa",
    "icon": "icons/com.shef.carriertext.png"
   },
   {
