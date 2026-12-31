@@ -1,0 +1,15 @@
+{
+ "name": "Shef Source",
+ "description": "Порты классических твиков под jinsb.",
+ "packages": [
+  {
+   "id": "com.shef.nobadges",
+   "name": "NoBadges",
+   "version": "1.0",
+   "author": "Shef",
+   "description": "Скрывает красные бейджи с числами на иконках домашнего экрана.",
+   "section": "Home Screen",
+   "file": "packages/com.shef.nobadges-1.0.json"
+  }
+ ]
+}
