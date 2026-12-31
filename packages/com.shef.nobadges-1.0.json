@@ -1,0 +1,24 @@
+{
+ "id": "com.shef.nobadges",
+ "name": "NoBadges",
+ "version": "1.0",
+ "author": "Shef",
+ "description": "Скрывает красные бейджи с числами на иконках домашнего экрана.",
+ "section": "Home Screen",
+ "prefs": [
+  {
+   "key": "opacity",
+   "title": "Badge opacity (%)",
+   "kind": "slider",
+   "default": 0,
+   "min": 0,
+   "max": 100,
+   "step": 5
+  },
+  {
+   "kind": "note",
+   "title": "0 hides badges completely; 100 keeps them as usual."
+  }
+ ],
+ "script": "// NoBadges — hides the red number badges on home screen icons.\n// Port of the classic NoBadges jailbreak tweak to the jinsb script engine.\n\nconst opacity = () => Number(pref(\"opacity\")) / 100;\n\n// SpringBoard sets the badge's alpha when it appears and during animations — scale it.\nhook(\"SBIconBadgeView\", \"setAlpha:\", (self, orig, alpha) => {\n  orig(alpha * opacity());\n});\n\n// Badges already on screen: pass alpha=1 again so the hook above runs on them.\nfunction refresh() {\n  for (const badge of views(\"SBIconBadgeView\")) {\n    whenGone(badge, \"setAlpha:\", 1);\n    badge.setAlpha_(1);\n  }\n}\n\nrefresh();\nonPrefs(refresh);\nonSwitch(refresh);\nevery(5, refresh);\n"
+}
