@@ -1,0 +1,21 @@
+{
+ "id": "com.jbjfnb666.batterybuddy",
+ "name": "BatteryBuddy",
+ "version": "1.0-zh1",
+ "author": "jbjfnb666 · 007over汉化",
+ "description": "Change the color of the battery icon in the status bar: green when charging, red when the battery is low, and white otherwise. (Choose 1 out of 11 \"Battery Color Change/Style\" options of the same type. Do not enable them simultaneously.)",
+ "section": "Строка состояния",
+ "prefs": [
+  {
+   "key": "enabled",
+   "title": "Màu pin dễ thương",
+   "kind": "switch",
+   "default": false
+  },
+  {
+   "kind": "note",
+   "title": "Phiên bản chuyển tập lệnh của BatteryBuddy lite gốc (Cypwn xyz.cypwn.batterybuddy)."
+  }
+ ],
+ "script": "\nfunction responds(o, s) { if (!o) return false; try { return !!o.call(\"respondsToSelector:\", s); } catch (e) { return false; } }\nhook(\"_UIBatteryView\", \"layoutSubviews\", (self, orig) => {\n  orig();\n  if (!pref(\"enabled\")) return;\n  try {\n    let st = 0; const D = cls(\"UIDevice\"); if (D) { const dev = D.call(\"currentDevice\"); if (dev && responds(dev, \"batteryState\")) st = Number(dev.call(\"batteryState\")); }\n    const U = cls(\"UIColor\"); if (!U) return;\n    const c = st === 2 ? U.call(\"systemGreenColor\") : (st === 1 ? U.call(\"systemRedColor\") : U.call(\"whiteColor\"));\n    if (c && responds(self, \"setTintColor:\")) self.call(\"setTintColor:\", c);\n  } catch (e) { }\n});\nlog(\"started\");\n"
+}

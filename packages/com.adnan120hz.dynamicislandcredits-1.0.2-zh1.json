@@ -1,0 +1,45 @@
+{
+ "id": "com.adnan120hz.dynamicislandcredits",
+ "name": "Авторы изображений DI",
+ "version": "1.0.2-zh1",
+ "author": "Adnan · 007over汉化",
+ "description": "Авторы серии изображений Dynamic Island: автор, источники изображений и тестировщики. Откройте «Настройки», чтобы прочитать; сама настройка ничего не меняет на экране.",
+ "section": "Строка состояния",
+ "prefs": [
+  {
+   "key": "showCredits",
+   "title": "Смотрите источник фото ниже",
+   "kind": "switch",
+   "default": true
+  },
+  {
+   "kind": "note",
+   "title": "Автор серии фотографий Dynamic Island: Аднан (adnan120hz)."
+  },
+  {
+   "kind": "note",
+   "title": "Уведомление о бета-тестировании Frosted: xFestival."
+  },
+  {
+   "kind": "note",
+   "title": "Источник изображения Наруто: https://share.google/lBSzq1CBAxlK7s8Hn"
+  },
+  {
+   "kind": "note",
+   "title": "Источник фото Упин Ипин: https://share.google/Z68IYaPVyNIRoVR9j"
+  },
+  {
+   "kind": "note",
+   "title": "Другие изображения были созданы этим источником."
+  },
+  {
+   "kind": "note",
+   "title": "Механизм обучения из репозитория LSNguyen (только изучение, не копируйте код): https://github.com/nguyenls3005-cell/repo"
+  },
+  {
+   "kind": "note",
+   "title": "Источник jinsb LSNguyen: https://raw.githubusercontent.com/nguyenls3005-cell/repo/main/public/"
+  }
+ ],
+ "script": "// Dynamic Island Credits 1.0.2 by Adnan (adnan120hz). Info only, changes nothing.\nlog(\"Dynamic Island Credits: info only\");\n"
+}

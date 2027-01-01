@@ -1,0 +1,36 @@
+{
+ "id": "com.jbjfnb666.foldercontroller14",
+ "name": "ПапкаКонтроллер14",
+ "version": "1.0-zh1",
+ "author": "jbjfnb666 · 007over汉化",
+ "description": "Настраивает радиус угла папки и делает фон папки прозрачным. (то же семейство стилей папок — выберите 1 из 10)",
+ "section": "Главный экран",
+ "prefs": [
+  {
+   "key": "enabled",
+   "title": "Закругленные углы/фон папки",
+   "kind": "switch",
+   "default": false
+  },
+  {
+   "key": "radius",
+   "title": "Радиус угла папки",
+   "kind": "slider",
+   "default": 30,
+   "min": 0,
+   "max": 60,
+   "step": 2
+  },
+  {
+   "key": "hideBackground",
+   "title": "Фон папки прозрачный.",
+   "kind": "switch",
+   "default": true
+  },
+  {
+   "kind": "note",
+   "title": "Скрипт портированной версии оригинального FolderController14 lite (Cypwn xyz.cypwn.foldercontroller14)."
+  }
+ ],
+ "script": "\nhook(\"SBFloatyFolderView\", \"cornerRadius\", (self, orig) => {\n  if (pref(\"enabled\")) { const r = Number(pref(\"radius\")); return (r >= 0 && r <= 60) ? r : 30; }\n  return orig();\n});\nhook(\"SBFolderBackgroundView\", \"didMoveToWindow\", (self, orig) => { orig(); if (pref(\"enabled\") && pref(\"hideBackground\")) self.call(\"setHidden:\", true); });\nhook(\"SBFolderBackgroundView\", \"setHidden:\", (self, orig, h) => orig((pref(\"enabled\") && pref(\"hideBackground\")) ? true : h));\nlog(\"started\");\n"
+}

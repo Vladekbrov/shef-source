@@ -1,0 +1,25 @@
+{
+ "id": "com.mingzi.dockfade",
+ "name": "НоFade",
+ "version": "1.0-zh1",
+ "author": "mingzi、mingzi88066 · 007over汉化",
+ "description": "Устанавливает твердость фона Dock: 0 = полностью прозрачный, 100 = без изменений. (та же семья — выберите 1 из 8)",
+ "section": "Док",
+ "only": "bar",
+ "prefs": [
+  {
+   "key": "opacity",
+   "title": "Непрозрачность фона закрепления (%)",
+   "kind": "slider",
+   "default": 100,
+   "min": 0,
+   "max": 100,
+   "step": 5
+  },
+  {
+   "kind": "note",
+   "title": "Установите значение 0, чтобы полностью скрыть фон Dock. Для плавающей док-станции iPhone Duo и iPad используйте ClearDock со встроенным питанием."
+  }
+ ],
+ "script": "// DockFade - scales the alpha of the dock background.\n// SpringBoard sets that alpha through -[SBDockView setBackgroundAlpha:]; the hook scales every value it sets,\n// so the setting also survives rotation, theme changes and a dock that is built again.\n\nhook(\"SBDockView\", \"setBackgroundAlpha:\", (self, orig, alpha) => {\n  orig(alpha * Number(pref(\"opacity\")) / 100);\n});\n\n// The dock that is on screen already got its alpha before the settings changed. Setting it to 1 again passes\n// through the hook above (with the tweak switched off the hook passes it on unchanged, so this also restores it).\nfunction refresh() {\n  for (const dock of views(\"SBDockView\")) {\n    try {\n      if (dock.respondsToSelector_(\"setBackgroundAlpha:\")) dock.setBackgroundAlpha_(1);\n    } catch (e) { log(\"dock not updated: \" + e); }\n  }\n}\nrefresh();\nonPrefs(refresh);\nonSwitch(refresh);\n"
+}

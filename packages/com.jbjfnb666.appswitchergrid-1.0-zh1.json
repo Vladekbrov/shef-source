@@ -1,0 +1,21 @@
+{
+ "id": "com.jbjfnb666.appswitchergrid",
+ "name": "AppSwitcherGrid",
+ "version": "1.0-zh1",
+ "author": "jbjfnb666 · 007over汉化",
+ "description": "Заставляет переключатель приложений использовать макет сетки/группы карточек SpringBoard. (то же семейство карт App Switcher — выберите 1 из 7)",
+ "section": "Док",
+ "prefs": [
+  {
+   "key": "enabled",
+   "title": "Переключатель приложений в виде сетки в стиле iPad",
+   "kind": "switch",
+   "default": false
+  },
+  {
+   "kind": "note",
+   "title": "Скрипт портированной версии оригинального AppSwitcherGrid."
+  }
+ ],
+ "script": "\nhook(\"SBAppSwitcherSettings\", \"switcherStyle\", (self, orig) => pref(\"enabled\") ? 2 : orig());\nlog(\"started\");\n"
+}
