@@ -32,7 +32,7 @@
    "description": "Внешний экран как второй монитор: создаёт своё окно 1920x1080 на внешнем экране (цветная заливка с надписью), пока телефон остаётся со своим интерфейсом.",
    "section": "Display",
    "file": "packages/com.shef.extdisplay-0.6.json",
-   "sha256": "106834949fd9e00b2769b78c847220a62e519dfaaa1acd847770792a2be4becb",
+   "sha256": "34d4a4b3508cd907f72713e210548db8b4d1c56844022cec4217d2007a2d0ed1",
    "icon": "icons/com.shef.extdisplay.png"
   },
   {
