@@ -27,12 +27,12 @@
   {
    "id": "com.shef.extdisplay",
    "name": "ExtDisplay",
-   "version": "0.5",
+   "version": "0.6",
    "author": "Shef",
-   "description": "Внешний экран по USB-C: ландшафт уже работает; 0.5 выводит в лог дерево окна зеркала на мониторе, чтобы растянуть картинку на 16:9.",
+   "description": "Внешний экран как второй монитор: создаёт своё окно 1920x1080 на внешнем экране (цветная заливка с надписью), пока телефон остаётся со своим интерфейсом.",
    "section": "Display",
-   "file": "packages/com.shef.extdisplay-0.5.json",
-   "sha256": "0a1d1e17a50cfeac9393aac56e96fe1e872e43cc4bf35227caf1ce3f7693589a",
+   "file": "packages/com.shef.extdisplay-0.6.json",
+   "sha256": "8db1ec1313e424a37344537a01dfb75dbd3fe56a8f4e69e8340075ef4f7df9e7",
    "icon": "icons/com.shef.extdisplay.png"
   },
   {
