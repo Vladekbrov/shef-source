@@ -1,0 +1,17 @@
+{
+ "id": "com.shef.extdisplay",
+ "name": "ExtDisplay",
+ "version": "0.5",
+ "author": "Shef",
+ "description": "Внешний экран по USB-C: ландшафт уже работает; 0.5 выводит в лог дерево окна зеркала на мониторе, чтобы растянуть картинку на 16:9.",
+ "section": "Display",
+ "prefs": [
+  {
+   "key": "orient",
+   "title": "Landscape",
+   "kind": "switch",
+   "default": true
+  }
+ ],
+ "script": "// ExtDisplay 0.5\n// 0.4 worked: SBOrientationLockManager lock:(3) gives landscape while a display is connected.\n// Now the mirror still does not fill the 1920x1080 panel. This version dumps the view tree of the\n// external window (class, frame, transform, layer) to see how the mirrored image is laid out.\n\nlet last = -1;\nlet locked = false;\nlet dumped = false;\n\nfunction safely(fn) { try { return fn(); } catch (e) { return undefined; } }\n\nfunction screens() {\n  const s = safely(() => cls(\"UIScreen\").screens());\n  return (s && s.length) ? s : null;\n}\n\nfunction manager() {\n  const k = safely(() => cls(\"SBOrientationLockManager\"));\n  return k ? safely(() => k.sharedInstance()) : null;\n}\n\nfunction lockLandscape() {\n  if (locked) return;\n  const = manager();\n  if (!m) { log(\"ExtDisplay: no SBOrientationLockManager\"); return; }\n  locked = true;\n  try { m.lock_(3); } catch (e) { log(\"ExtDisplay: lock error \" + e); return; }\n  after(1.5, () => {\n    const mm = manager();\n    if (mm) log(\"ExtDisplay: after lock: effective=\" + String(safely(() => mm.effectiveLockedOrientation())) +\n                \" user=\" + String(safely(() => mm.userLockOrientation())));\n  });\n  log(\"ExtDisplay: lock(3) sent\");\n}\n\nfunction unlockOrientation() {\n  if (!locked) return;\n  const m = manager();\n  locked = false;\n  if (!m) return;\n  try { m.unlock(); log(\"ExtDisplay: unlock sent\"); } catch (e) { log(\"ExtDisplay: unlock error \" + e); }\n}\n\nlet nodeBudget = 60;\nfunction dumpView(v, depth, prefix) {\n  if (nodeBudget <= 0 || depth > 6) return;\n  nodeBudget--;\n  let cn = \"?\", fr = \"?\", tf = \"?\", hidden = \"?\";\n  try { cn = String(v.class()); } catch (e) {}\n  try { fr = JSON.stringify(v.frame()); } catch (e) {}\n  try { tf = JSON.stringify(v.transform()); } catch (e) {}\n  try { hidden = String(v.isHidden()); } catch (e) {}\n  log(\"ExtDisplay: \" + prefix + \" \" + cn + \" f=\" + fr + \" t=\" + tf + \" hid=\" + hidden);\n  const sv = safely(() => v.subviews());\n  if (sv) for (let i = 0; i < sv.length; i++) dumpView(sv[i], depth + 1, prefix + \".\" + i);\n}\n\nfunction dumpExternal() {\n  try {\n    const wins = cls(\"UIApplication\").sharedApplication().windows();\n    for (let i = 0; wins && i < wins.length; i++) {\n      const w = wins[i];\n      const b = safely(() => w.screen().bounds());\n      if (!b || b[2] < 900) continue;\n      log(\"ExtDisplay: dump external win \" + i + \" \" + String(safely(() => w.class())) +\n          \" frame \" + JSON.stringify(safely(() => w.frame())));\n      nodeBudget = 60;\n      dumpView(w, 0, \"w\" + i);\n    }\n  } catch (e) { log(\"ExtDisplay: dump error \" + e); }\n}\n\nfunction scan() {\n  const sc = screens();\n  const n = sc ? sc.length : -1;\n  if (n === last) return;\n  last = n;\n  log(\"ExtDisplay: screens = \" + n);\n  if (n > 1) {\n    if (pref(\"orient\")) lockLandscape();\n    if (!dumped) { dumped = true; after(2.5, dumpExternal); }\n  } else {\n    unlockOrientation();\n  }\n}\n\nscan();\nevery(3, scan);\nonSwitch(state => { if (!state) unlockOrientation(); else { last = -1; scan(); } });\nlog(\"ExtDisplay: ready 0.5\");\n"
+}
