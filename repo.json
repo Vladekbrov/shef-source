@@ -27,12 +27,12 @@
   {
    "id": "com.shef.extdisplay",
    "name": "ExtDisplay",
-   "version": "0.6",
+   "version": "0.7",
    "author": "Shef",
-   "description": "Внешний экран как второй монитор: создаёт своё окно 1920x1080 на внешнем экране (цветная заливка с надписью), пока телефон остаётся со своим интерфейсом.",
+   "description": "Внешний экран: своё окно 1920x1080 в сцене внешнего экрана, поверх зеркала.",
    "section": "Display",
-   "file": "packages/com.shef.extdisplay-0.6.json",
-   "sha256": "34d4a4b3508cd907f72713e210548db8b4d1c56844022cec4217d2007a2d0ed1",
+   "file": "packages/com.shef.extdisplay-0.7.json",
+   "sha256": "a27c12faf7eaa47a31c837f038fc191b6706aeb7ddfbc5ed77492fd134f40736",
    "icon": "icons/com.shef.extdisplay.png"
   },
   {
