@@ -27,12 +27,12 @@
   {
    "id": "com.shef.extdisplay",
    "name": "ExtDisplay",
-   "version": "0.2",
+   "version": "0.3",
    "author": "Shef",
-   "description": "Внешний экран по USB-C: при подключении монитора поворачивает картинку в ландшафт и показывает в логе окна на внешнем экране.",
+   "description": "Внешний экран по USB-C: находит окно на мониторе и выводит в лог методы SBOrientationLockManager, чтобы правильно включить ландшафт.",
    "section": "Display",
-   "file": "packages/com.shef.extdisplay-0.2.json",
-   "sha256": "235e0ca8a32ee084898fcce466638c9504c9adb235bef2c0e4c700b2ee19fa77",
+   "file": "packages/com.shef.extdisplay-0.3.json",
+   "sha256": "6e1eda05f8d3013a03fb7bdd2f3d9dbca2b1a56a871c23a9ea117da83d78e480",
    "icon": "icons/com.shef.extdisplay.png"
   },
   {
