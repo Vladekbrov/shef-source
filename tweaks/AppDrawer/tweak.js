@@ -1,4 +1,4 @@
-// AppDrawer 0.6 — swipe up on the home screen opens a full screen app list (Android style).
+// AppDrawer 0.7 — swipe up on the home screen opens a full screen app list (Android style).
 // The home screen itself is unchanged. Actions go through target-action with the setTitle: trick.
 
 let ctrl = null;            // one UIViewController, used only as the target of buttons and recognizers
@@ -12,6 +12,11 @@ let switchedOn = true;
 let lastNote = "";
 let scrollView = null;
 let dragPan = null;
+let scrollPan = null;
+let scrollStart = 0;
+let maxOffset = 0;
+let flingV = 0;
+let flingTimer = null;
 let win = null;
 let panelTop = 54;          // what went wrong the last time, shown in the drawer
 
@@ -123,7 +128,9 @@ function buildDrawer() {
   try {
     root.setClipsToBounds_(true);
     const lay = root.layer();
-    lay.setCornerRadius_(26);
+    let rr = 55;
+    try { rr = Number(cls("UIScreen").mainScreen()._displayCornerRadius()) || 55; } catch (e1) { rr = 55; }
+    lay.setCornerRadius_(rr);
     lay.setCornerCurve_("continuous");
     lay.setBorderWidth_(1);
     lay.setBorderColor_(cls("UIColor").colorWithWhite_alpha_(1, 0.25).CGColor());
@@ -155,6 +162,15 @@ function buildDrawer() {
   const rows = Math.max(1, Math.ceil(apps.length / cols));
   const contentH = Math.max(H - panelTop, topPad + rows * cellH + 20);
   sv.setContentSize_([0, 0, W, contentH]);
+  maxOffset = Math.max(0, contentH - (H - panelTop - 52));
+  try {
+    sv.setDelaysContentTouches_(false);
+    sv.setCanCancelContentTouches_(false);
+    try { sv.panGestureRecognizer().setEnabled_(false); } catch (e0) {}
+    scrollPan = cls("UIPanGestureRecognizer").alloc().initWithTarget_action_(ctrl, "setTitle:");
+    sv.addGestureRecognizer_(scrollPan);
+    log("AppDrawer: scroll pan added");
+  } catch (e) { logErr("scroll pan", e); }
 
   // a tap on the dimmed background closes the drawer (tag -1)
   try {
@@ -288,6 +304,7 @@ function closeDrawer() {
   if (!open && !panel) return;
   try { if (panel) { panel.setHidden_(true); panel.removeFromSuperview(); } } catch (e) { logErr("close", e); }
   try { if (win) { win.setHidden_(true); win = null; } } catch (e) { logErr("win close", e); }
+  stopFling();
   panel = null; open = false; scrollView = null;
   if (switchedOn) { if (swipeUp) swipeUp.setEnabled_(true); if (swipeDown) swipeDown.setEnabled_(true); }
   log("AppDrawer: closed");
@@ -317,6 +334,10 @@ function setupGestures() {
 
 function handlePan(g) { try { const st = Number(g.state()); const tr = g.translationInView_(panel); const ty = (tr && tr.length > 1) ? Number(tr[1]) : 0; if ((st === 1 || st === 2) && ty > 0) panel.setFrame_([0, panelTop + ty, device.width, device.height - panelTop]); if (st === 3) { if (ty > 120) closeDrawer(); else panel.setFrame_([0, panelTop, device.width, device.height - panelTop]); } if (st === 4 || st === 5) { if (panel) panel.setFrame_([0, panelTop, device.width, device.height - panelTop]); } } catch (e) { logErr("pan", e); } }
 
+function stopFling() { try { if (flingTimer) { flingTimer.invalidate(); flingTimer = null; } } catch (e) {} flingV = 0; }
+function flingTick() { try { if (!scrollView) { stopFling(); return; } const co = scrollView.contentOffset(); let y = (co && co.length > 1) ? Number(co[1]) : 0; y = y - flingV / 60; if (y < 0) { y = 0; flingV = 0; } if (y > maxOffset) { y = maxOffset; flingV = 0; } scrollView.setContentOffset_([0, y]); flingV = flingV * 0.94; if (Math.abs(flingV) < 40) stopFling(); } catch (e) { logErr("fling", e); stopFling(); } }
+function startFling(v) { stopFling(); if (Math.abs(v) < 120) return; flingV = v; try { flingTimer = cls("NSTimer").scheduledTimerWithTimeInterval_target_selector_userInfo_repeats_(0.016, ctrl, "setTitle:", null, true); } catch (e) { logErr("timer", e); } }
+function handleScrollPan(g) { try { const st = Number(g.state()); const tr = g.translationInView_(scrollView); const ty = (tr && tr.length > 1) ? Number(tr[1]) : 0; if (st === 1) { stopFling(); const co = scrollView.contentOffset(); scrollStart = (co && co.length > 1) ? Number(co[1]) : 0; } if (st === 2) { let y = scrollStart - ty; if (y < 0) y = 0; if (y > maxOffset) y = maxOffset; scrollView.setContentOffset_([0, y]); } if (st === 3) { const vel = g.velocityInView_(scrollView); const vy = (vel && vel.length > 1) ? Number(vel[1]) : 0; startFling(vy); } } catch (e) { logErr("scroll pan", e); } }
 function main() {
   ctrl = cls("UIViewController").alloc().init();
   log("AppDrawer: ctrl " + (ctrl ? "ok" : "none"));
@@ -344,6 +365,9 @@ function main() {
         }
       const isPan = safe(() => !!arg.isKindOfClass_(cls("UIPanGestureRecognizer")), false);
       if (isPan && dragPan && safe(() => !!arg.isEqual_(dragPan), false)) { handlePan(arg); return; }
+      if (isPan && scrollPan && safe(() => !!arg.isEqual_(scrollPan), false)) { handleScrollPan(arg); return; }
+      const isTimer = safe(() => !!arg.isKindOfClass_(cls("NSTimer")), false);
+      if (isTimer && flingTimer && safe(() => !!arg.isEqual_(flingTimer), false)) { flingTick(); return; }
       }
     } catch (e) { logErr("hook", e); }
     orig(arg);
@@ -363,4 +387,4 @@ try {
   });
 } catch (e) { logErr("startup", e); }
 
-log("AppDrawer: ready 0.6");
+log("AppDrawer: ready 0.7");

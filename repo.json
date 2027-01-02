@@ -5,13 +5,13 @@
   {
    "id": "com.shef.appdrawer",
    "name": "AppDrawer",
-   "version": "0.6",
+   "version": "0.7",
    "author": "Shef",
    "description": "Свайп вверх по домашнему экрану открывает полный список приложений (в стиле Android).",
    "section": "Home Screen",
    "only": "bar",
-   "file": "packages/com.shef.appdrawer-0.6.json",
-   "sha256": "52772b49c1b21e4ba90cc978b5db4505ea2159f9aaf353d6c6fc16698bc79691",
+   "file": "packages/com.shef.appdrawer-0.7.json",
+   "sha256": "18746b7db299695405766f74486a74f14d49a37d297c4329706fdaa14ec84cb0",
    "icon": "icons/com.shef.appdrawer.png"
   },
   {
