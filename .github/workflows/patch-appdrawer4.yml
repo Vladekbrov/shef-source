@@ -1,0 +1,77 @@
+name: Patch AppDrawer 0.6
+
+on:
+  push:
+    paths:
+      - .github/workflows/patch-appdrawer4.yml
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  patch:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Patch and build
+        run: |
+          python3 - <<'PY'
+          import json, hashlib
+          NL = chr(10)
+          p = 'tweaks/AppDrawer/tweak.js'
+          s = open(p).read()
+          def rep(old, new):
+              global s
+              assert old in s, old[:70]
+              s = s.replace(old, new, 1)
+
+          rep('let dragPan = null;', 'let dragPan = null;' + NL + 'let win = null;' + NL + 'let panelTop = 54;')
+
+          rep('  root.setFrame_([0, 0, W, H]);', '  root.setFrame_([0, panelTop, W, H - panelTop]);')
+
+          rep('bv.setFrame_([0, 0, W, H]);', 'bv.setFrame_([0, 0, W, H - panelTop]);')
+
+          rep('  sv.setFrame_([0, 52, W, H - 52]);', '  sv.setFrame_([0, 52, W, H - panelTop - 52]);')
+
+          rep('  const contentH = Math.max(H, topPad + rows * cellH + 20);', '  const contentH = Math.max(H - panelTop, topPad + rows * cellH + 20);')
+
+          rep('    panel = buildDrawer();' + NL + '    host.addSubview_(panel);' + NL + '    open = true;', '    panelTop = 54;' + NL + '    try {' + NL + '      const sa = host.safeAreaInsets();' + NL + '      if (sa) { const v = (sa.top !== undefined) ? sa.top : sa[0]; if (v !== undefined && Number(v) > 20) panelTop = Number(v); }' + NL + '    } catch (e0) { logErr("safearea", e0); }' + NL + '    log("AppDrawer: top " + panelTop);' + NL + '    panel = buildDrawer();' + NL + '    try {' + NL + '      const scene = host.windowScene();' + NL + '      if (scene) win = cls("UIWindow").alloc().initWithWindowScene_(scene);' + NL + '      else win = cls("UIWindow").alloc().initWithFrame_([0, 0, device.width, device.height]);' + NL + '      win.setFrame_([0, 0, device.width, device.height]);' + NL + '      win.setWindowLevel_(1100);' + NL + '      win.setBackgroundColor_(cls("UIColor").clearColor());' + NL + '      win.setHidden_(false);' + NL + '      win.addSubview_(panel);' + NL + '      log("AppDrawer: own window");' + NL + '    } catch (e1) { logErr("own window", e1); win = null; host.addSubview_(panel); }' + NL + '    open = true;')
+
+          rep('  try { if (panel) { panel.setHidden_(true); panel.removeFromSuperview(); } } catch (e) { logErr("close", e); }', '  try { if (panel) { panel.setHidden_(true); panel.removeFromSuperview(); } } catch (e) { logErr("close", e); }' + NL + '  try { if (win) { win.setHidden_(true); win = null; } } catch (e) { logErr("win close", e); }')
+
+          s = s.replace('panel.setFrame_([0, 0, device.width, device.height])', 'panel.setFrame_([0, panelTop, device.width, device.height - panelTop])')
+          s = s.replace('panel.setFrame_([0, ty, device.width, device.height])', 'panel.setFrame_([0, panelTop + ty, device.width, device.height - panelTop])')
+
+          rep('AppDrawer 0.5', 'AppDrawer 0.6')
+          rep('ready 0.5', 'ready 0.6')
+          open(p, 'w').write(s)
+
+          pj = json.load(open('tweaks/AppDrawer/package.json'))
+          pj['version'] = '0.6'
+          open('tweaks/AppDrawer/package.json', 'w').write(json.dumps(pj, ensure_ascii=False, indent=2) + NL)
+
+          pj = json.load(open('tweaks/AppDrawer/package.json'))
+          pj['script'] = open('tweaks/AppDrawer/tweak.js').read()
+          ver = pj['version']
+          path = 'packages/com.shef.appdrawer-%s.json' % ver
+          open(path, 'w').write(json.dumps(pj, ensure_ascii=False, indent=1))
+          h = hashlib.sha256(open(path, 'rb').read()).hexdigest()
+          repo = json.load(open('repo.json'))
+          for x in repo['packages']:
+              if x['id'] == 'com.shef.appdrawer':
+                  x['version'] = ver
+                  x['file'] = path
+                  x['sha256'] = h
+          open('repo.json', 'w').write(json.dumps(repo, ensure_ascii=False, indent=1))
+          print('built', path, h)
+          PY
+      - name: Commit
+        run: |
+          git config user.name "shef-bot"
+          git config user.email "shef-bot@users.noreply.github.com"
+          git add -A
+          if ! git diff --cached --quiet; then
+            git commit -m "AppDrawer 0.6: own window, safe-area top, scroll"
+            git push
+          fi
