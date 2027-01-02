@@ -1,1 +1,1 @@
-AppDrawer 0.8 built; triggering Pages deploy.
+AppDrawer 0.9 built; triggering Pages deploy.
