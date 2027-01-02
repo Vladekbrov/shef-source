@@ -1,4 +1,4 @@
-// AppDrawer 0.5 — swipe up on the home screen opens a full screen app list (Android style).
+// AppDrawer 0.6 — swipe up on the home screen opens a full screen app list (Android style).
 // The home screen itself is unchanged. Actions go through target-action with the setTitle: trick.
 
 let ctrl = null;            // one UIViewController, used only as the target of buttons and recognizers
@@ -11,7 +11,9 @@ let gesturesDone = false;
 let switchedOn = true;
 let lastNote = "";
 let scrollView = null;
-let dragPan = null;          // what went wrong the last time, shown in the drawer
+let dragPan = null;
+let win = null;
+let panelTop = 54;          // what went wrong the last time, shown in the drawer
 
 function logErr(what, e) { try { log("AppDrawer: " + what + ": " + e); } catch (x) {} }
 function safe(fn, dflt) { try { const v = fn(); return v === undefined ? dflt : v; } catch (e) { return dflt; } }
@@ -108,7 +110,7 @@ function buildDrawer() {
   apps = loadApps();
 
   const root = cls("UIView").alloc().init();
-  root.setFrame_([0, 0, W, H]);
+  root.setFrame_([0, panelTop, W, H - panelTop]);
   root.setBackgroundColor_(cls("UIColor").clearColor());
   try {
     let eff = null;
@@ -116,7 +118,7 @@ function buildDrawer() {
     if (gc) { try { eff = gc.alloc().init(); } catch (e1) { eff = null; } }
     if (!eff) { try { eff = cls("UIBlurEffect").effectWithStyle_(11); } catch (e2) { eff = null; } }
     log("AppDrawer: effect " + (eff ? "yes" : "none"));
-    if (eff) { const bv = cls("UIVisualEffectView").alloc().initWithEffect_(eff); bv.setFrame_([0, 0, W, H]); root.addSubview_(bv); }
+    if (eff) { const bv = cls("UIVisualEffectView").alloc().initWithEffect_(eff); bv.setFrame_([0, 0, W, H - panelTop]); root.addSubview_(bv); }
   } catch (e) { logErr("glass", e); }
   try {
     root.setClipsToBounds_(true);
@@ -129,7 +131,7 @@ function buildDrawer() {
 
   const sv = cls("UIScrollView").alloc().init();
   scrollView = sv;
-  sv.setFrame_([0, 52, W, H - 52]);
+  sv.setFrame_([0, 52, W, H - panelTop - 52]);
   sv.setBackgroundColor_(cls("UIColor").clearColor());
   sv.setShowsVerticalScrollIndicator_(true);
   sv.setAlwaysBounceVertical_(true);
@@ -151,7 +153,7 @@ function buildDrawer() {
   const pad = 8, cellH = 92, topPad = 34;
   const cellW = (W - pad * 2) / cols;
   const rows = Math.max(1, Math.ceil(apps.length / cols));
-  const contentH = Math.max(H, topPad + rows * cellH + 20);
+  const contentH = Math.max(H - panelTop, topPad + rows * cellH + 20);
   sv.setContentSize_([0, 0, W, contentH]);
 
   // a tap on the dimmed background closes the drawer (tag -1)
@@ -253,8 +255,24 @@ function openDrawer() {
     if (!switchedOn) return;
     const host = hostView();
     if (!host) { log("AppDrawer: no host window"); return; }
+    panelTop = 54;
+    try {
+      const sa = host.safeAreaInsets();
+      if (sa) { const v = (sa.top !== undefined) ? sa.top : sa[0]; if (v !== undefined && Number(v) > 20) panelTop = Number(v); }
+    } catch (e0) { logErr("safearea", e0); }
+    log("AppDrawer: top " + panelTop);
     panel = buildDrawer();
-    host.addSubview_(panel);
+    try {
+      const scene = host.windowScene();
+      if (scene) win = cls("UIWindow").alloc().initWithWindowScene_(scene);
+      else win = cls("UIWindow").alloc().initWithFrame_([0, 0, device.width, device.height]);
+      win.setFrame_([0, 0, device.width, device.height]);
+      win.setWindowLevel_(1100);
+      win.setBackgroundColor_(cls("UIColor").clearColor());
+      win.setHidden_(false);
+      win.addSubview_(panel);
+      log("AppDrawer: own window");
+    } catch (e1) { logErr("own window", e1); win = null; host.addSubview_(panel); }
     open = true;
     if (swipeUp) swipeUp.setEnabled_(false);
     if (swipeDown) swipeDown.setEnabled_(false);
@@ -269,6 +287,7 @@ function openDrawer() {
 function closeDrawer() {
   if (!open && !panel) return;
   try { if (panel) { panel.setHidden_(true); panel.removeFromSuperview(); } } catch (e) { logErr("close", e); }
+  try { if (win) { win.setHidden_(true); win = null; } } catch (e) { logErr("win close", e); }
   panel = null; open = false; scrollView = null;
   if (switchedOn) { if (swipeUp) swipeUp.setEnabled_(true); if (swipeDown) swipeDown.setEnabled_(true); }
   log("AppDrawer: closed");
@@ -296,7 +315,7 @@ function setupGestures() {
 
 // ---------- the one hook: the sender arrives as the argument of setTitle: ----------
 
-function handlePan(g) { try { const st = Number(g.state()); const tr = g.translationInView_(panel); const ty = (tr && tr.length > 1) ? Number(tr[1]) : 0; if ((st === 1 || st === 2) && ty > 0) panel.setFrame_([0, ty, device.width, device.height]); if (st === 3) { if (ty > 120) closeDrawer(); else panel.setFrame_([0, 0, device.width, device.height]); } if (st === 4 || st === 5) { if (panel) panel.setFrame_([0, 0, device.width, device.height]); } } catch (e) { logErr("pan", e); } }
+function handlePan(g) { try { const st = Number(g.state()); const tr = g.translationInView_(panel); const ty = (tr && tr.length > 1) ? Number(tr[1]) : 0; if ((st === 1 || st === 2) && ty > 0) panel.setFrame_([0, panelTop + ty, device.width, device.height - panelTop]); if (st === 3) { if (ty > 120) closeDrawer(); else panel.setFrame_([0, panelTop, device.width, device.height - panelTop]); } if (st === 4 || st === 5) { if (panel) panel.setFrame_([0, panelTop, device.width, device.height - panelTop]); } } catch (e) { logErr("pan", e); } }
 
 function main() {
   ctrl = cls("UIViewController").alloc().init();
@@ -344,4 +363,4 @@ try {
   });
 } catch (e) { logErr("startup", e); }
 
-log("AppDrawer: ready 0.5");
+log("AppDrawer: ready 0.6");
