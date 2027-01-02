@@ -1,4 +1,4 @@
-// AppDrawer 0.3 — swipe up on the home screen opens a full screen app list (Android style).
+// AppDrawer 0.4 — swipe up on the home screen opens a full screen app list (Android style).
 // The home screen itself is unchanged. Actions go through target-action with the setTitle: trick.
 
 let ctrl = null;            // one UIViewController, used only as the target of buttons and recognizers
@@ -9,7 +9,8 @@ let apps = [];              // [{ id, name }]
 let open = false;
 let gesturesDone = false;
 let switchedOn = true;
-let lastNote = "";          // what went wrong the last time, shown in the drawer
+let lastNote = "";
+let scrollView = null;          // what went wrong the last time, shown in the drawer
 
 function logErr(what, e) { try { log("AppDrawer: " + what + ": " + e); } catch (x) {} }
 function safe(fn, dflt) { try { const v = fn(); return v === undefined ? dflt : v; } catch (e) { return dflt; } }
@@ -110,6 +111,7 @@ function buildDrawer() {
   root.setBackgroundColor_(cls("UIColor").blackColor().colorWithAlphaComponent_(0.82));
 
   const sv = cls("UIScrollView").alloc().init();
+  scrollView = sv;
   sv.setFrame_([0, 0, W, H]);
   sv.setBackgroundColor_(cls("UIColor").clearColor());
   sv.setShowsVerticalScrollIndicator_(true);
@@ -141,6 +143,16 @@ function buildDrawer() {
     h.setBackgroundColor_(cls("UIColor").clearColor());
     sv.addSubview_(h);
   } catch (e) { logErr("heading", e); }
+
+  // close button
+  try {
+    const xb = cls("UIButton").buttonWithType_(0);
+    xb.setFrame_([W - 44, 4, 40, 30]);
+    xb.setTitle_forState_("\u2715", 0);
+    xb.setTag_(-1);
+    xb.addTarget_action_forControlEvents_(ctrl, "setTitle:", 1 << 6);
+    sv.addSubview_(xb);
+  } catch (e) { logErr("close button", e); }
 
   const white = cls("UIColor").whiteColor();
   const font = cls("UIFont").systemFontOfSize_(11);
@@ -222,11 +234,14 @@ function openDrawer() {
     panel = buildDrawer();
     host.addSubview_(panel);
     open = true;
+    if (swipeUp) swipeUp.setEnabled_(false);
+    if (swipeDown) swipeDown.setEnabled_(false);
     log("AppDrawer: opened");
   } catch (e) {
     logErr("openDrawer", e);
     try { if (panel) panel.removeFromSuperview(); } catch (x) {}
-    panel = null; open = false;
+    panel = null; open = false; scrollView = null;
+  if (switchedOn) { if (swipeUp) swipeUp.setEnabled_(true); if (swipeDown) swipeDown.setEnabled_(true); }
   }
 }
 
@@ -289,6 +304,14 @@ function main() {
     orig(arg);
   });
   log("AppDrawer: hook installed");
+
+  hook("UIScrollView", "setContentOffset:animated:", (self, orig, pt, animated) => {
+    try {
+      if (scrollView && self.isEqual_(scrollView) && pt && pt[1] < -50) closeDrawer();
+    } catch (e) { logErr("scroll hook", e); }
+    orig(pt, animated);
+  });
+  log("AppDrawer: scroll hook installed");
 }
 
 try {
@@ -302,4 +325,4 @@ try {
   });
 } catch (e) { logErr("startup", e); }
 
-log("AppDrawer: ready 0.3");
+log("AppDrawer: ready 0.4");
