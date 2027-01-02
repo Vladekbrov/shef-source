@@ -1,0 +1,87 @@
+name: Patch AppDrawer 0.5
+
+on:
+  push:
+    paths:
+      - .github/workflows/patch-appdrawer3.yml
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  patch:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Patch and build
+        run: |
+          python3 - <<'PY'
+          import json, hashlib
+          NL = chr(10)
+          p = 'tweaks/AppDrawer/tweak.js'
+          s = open(p).read()
+          def rep(old, new):
+              global s
+              assert old in s, old[:70]
+              s = s.replace(old, new, 1)
+
+          rep('    panel = null; open = false; scrollView = null;' + NL + '  if (switchedOn) { if (swipeUp) swipeUp.setEnabled_(true); if (swipeDown) swipeDown.setEnabled_(true); }' + NL + '  }', '    panel = null; open = false; scrollView = null;' + NL + '  }')
+
+          rep('  panel = null; open = false;' + NL + '  log("AppDrawer: closed");', '  panel = null; open = false; scrollView = null;' + NL + '  if (switchedOn) { if (swipeUp) swipeUp.setEnabled_(true); if (swipeDown) swipeDown.setEnabled_(true); }' + NL + '  log("AppDrawer: closed");')
+
+          rep('  hook("UIScrollView", "setContentOffset:animated:", (self, orig, pt, animated) => {' + NL + '    try {' + NL + '      if (scrollView && self.isEqual_(scrollView) && pt && pt[1] < -50) closeDrawer();' + NL + '    } catch (e) { logErr("scroll hook", e); }' + NL + '    orig(pt, animated);' + NL + '  });' + NL + '  log("AppDrawer: scroll hook installed");' + NL, '')
+
+          rep('let scrollView = null;', 'let scrollView = null;' + NL + 'let dragPan = null;')
+
+          rep('  root.setBackgroundColor_(cls("UIColor").blackColor().colorWithAlphaComponent_(0.82));', '  root.setBackgroundColor_(cls("UIColor").clearColor());' + NL + '  try {' + NL + '    let eff = null;' + NL + '    const gc = cls("UIGlassEffect");' + NL + '    if (gc) { try { eff = gc.alloc().init(); } catch (e1) { eff = null; } }' + NL + '    if (!eff) { try { eff = cls("UIBlurEffect").effectWithStyle_(11); } catch (e2) { eff = null; } }' + NL + '    log("AppDrawer: effect " + (eff ? "yes" : "none"));' + NL + '    if (eff) { const bv = cls("UIVisualEffectView").alloc().initWithEffect_(eff); bv.setFrame_([0, 0, W, H]); root.addSubview_(bv); }' + NL + '  } catch (e) { logErr("glass", e); }' + NL + '  try {' + NL + '    root.setClipsToBounds_(true);' + NL + '    const lay = root.layer();' + NL + '    lay.setCornerRadius_(26);' + NL + '    lay.setCornerCurve_("continuous");' + NL + '    lay.setBorderWidth_(1);' + NL + '    lay.setBorderColor_(cls("UIColor").colorWithWhite_alpha_(1, 0.25).CGColor());' + NL + '  } catch (e) { logErr("corners", e); }')
+
+          rep('  sv.setFrame_([0, 0, W, H]);', '  sv.setFrame_([0, 52, W, H - 52]);')
+
+          rep('  sv.setAlwaysBounceVertical_(true);', '  sv.setAlwaysBounceVertical_(true);' + NL + '  try {' + NL + '    const hd = cls("UIView").alloc().init();' + NL + '    hd.setFrame_([0, 0, W, 52]);' + NL + '    hd.setBackgroundColor_(cls("UIColor").clearColor());' + NL + '    const grab = cls("UIView").alloc().init();' + NL + '    grab.setFrame_([W / 2 - 20, 10, 40, 5]);' + NL + '    grab.setBackgroundColor_(cls("UIColor").colorWithWhite_alpha_(1, 0.35));' + NL + '    grab.setClipsToBounds_(true);' + NL + '    try { grab.layer().setCornerRadius_(2.5); } catch (e0) {}' + NL + '    hd.addSubview_(grab);' + NL + '    root.addSubview_(hd);' + NL + '    dragPan = cls("UIPanGestureRecognizer").alloc().initWithTarget_action_(ctrl, "setTitle:");' + NL + '    hd.addGestureRecognizer_(dragPan);' + NL + '  } catch (e) { logErr("header", e); }')
+
+          i = s.find('  // close button')
+          j = s.find('logErr("close button", e); }', i)
+          assert i > 0 and j > i
+          k = j + len('logErr("close button", e); }')
+          tail = s[k:]
+          if tail.startswith(NL):
+              tail = tail[len(NL):]
+          s = s[:i] + tail
+
+          rep('function main() {', 'function handlePan(g) { try { const st = Number(g.state()); const tr = g.translationInView_(panel); const ty = (tr && tr.length > 1) ? Number(tr[1]) : 0; if ((st === 1 || st === 2) && ty > 0) panel.setFrame_([0, ty, device.width, device.height]); if (st === 3) { if (ty > 120) closeDrawer(); else panel.setFrame_([0, 0, device.width, device.height]); } if (st === 4 || st === 5) { if (panel) panel.setFrame_([0, 0, device.width, device.height]); } } catch (e) { logErr("pan", e); } }' + NL + NL + 'function main() {')
+
+          rep('      }' + NL + '    } catch (e) { logErr("hook", e); }' + NL + '    orig(arg);', '      const isPan = safe(() => !!arg.isKindOfClass_(cls("UIPanGestureRecognizer")), false);' + NL + '      if (isPan && dragPan && safe(() => !!arg.isEqual_(dragPan), false)) { handlePan(arg); return; }' + NL + '      }' + NL + '    } catch (e) { logErr("hook", e); }' + NL + '    orig(arg);')
+
+          rep('AppDrawer 0.4', 'AppDrawer 0.5')
+          rep('ready 0.4', 'ready 0.5')
+          open(p, 'w').write(s)
+
+          pj = json.load(open('tweaks/AppDrawer/package.json'))
+          pj['version'] = '0.5'
+          open('tweaks/AppDrawer/package.json', 'w').write(json.dumps(pj, ensure_ascii=False, indent=2) + NL)
+
+          pj = json.load(open('tweaks/AppDrawer/package.json'))
+          pj['script'] = open('tweaks/AppDrawer/tweak.js').read()
+          ver = pj['version']
+          path = 'packages/com.shef.appdrawer-%s.json' % ver
+          open(path, 'w').write(json.dumps(pj, ensure_ascii=False, indent=1))
+          h = hashlib.sha256(open(path, 'rb').read()).hexdigest()
+          repo = json.load(open('repo.json'))
+          for x in repo['packages']:
+              if x['id'] == 'com.shef.appdrawer':
+                  x['version'] = ver
+                  x['file'] = path
+                  x['sha256'] = h
+          open('repo.json', 'w').write(json.dumps(repo, ensure_ascii=False, indent=1))
+          print('built', path, h)
+          PY
+      - name: Commit
+        run: |
+          git config user.name "shef-bot"
+          git config user.email "shef-bot@users.noreply.github.com"
+          git add -A
+          if ! git diff --cached --quiet; then
+            git commit -m "AppDrawer 0.5: drag-down dismiss, glass, scroll fix"
+            git push
+          fi
