@@ -1,0 +1,74 @@
+name: Patch AppDrawer 0.9
+
+on:
+  push:
+    paths:
+      - .github/workflows/patch-appdrawer7.yml
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  patch:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Patch and build
+        run: |
+          python3 - <<'PY'
+          import json, hashlib
+          NL = chr(10)
+          p = 'tweaks/AppDrawer/tweak.js'
+          s = open(p).read()
+          def rep(old, new):
+              global s
+              assert old in s, old[:70]
+              s = s.replace(old, new, 1)
+
+          rep('let openDur = 0.34;', 'let openDur = 0.34;' + NL + 'let watchTimer = null;' + NL + 'let dockHint = null;')
+
+          rep('        if (isButton && panel) {', '        if (isButton && safe(() => Number(arg.tag()) === 888, false)) { openDrawer(); return; }' + NL + '        if (isButton && panel) {')
+
+          rep('    startOpenAnim();', '    startOpenAnim();' + NL + '    startWatch();')
+
+          rep('  stopOpenAnim();', '  stopOpenAnim();' + NL + '  stopWatch();')
+
+          rep('  setupGestures();', '  setupGestures();' + NL + '  addDockHint();')
+
+          helpers = 'function switcherVisible() { try { const app = cls("UIApplication").sharedApplication(); const ws = app.windows(); const n = appCount(ws); for (let i = 0; i < n; i++) { const w = appAt(ws, i); if (!w) continue; if (safe(() => !!w.isHidden(), false)) continue; if (Number(safe(() => w.alpha(), 1)) < 0.05) continue; let nm = ""; try { nm = String(w.class()); } catch (e) { nm = String(w); } if (nm.indexOf("Switcher") >= 0) return true; } } catch (e) { logErr("switcher", e); } return false; }' + NL + 'function watchTick() { try { if (!open) { stopWatch(); return; } if (switcherVisible()) { log("AppDrawer: switcher -> close"); closeDrawer(); } } catch (e) { logErr("watch", e); } }' + NL + 'function stopWatch() { try { if (watchTimer) { watchTimer.invalidate(); watchTimer = null; } } catch (e) {} }' + NL + 'function startWatch() { stopWatch(); try { watchTimer = cls("NSTimer").scheduledTimerWithTimeInterval_target_selector_userInfo_repeats_(0.3, ctrl, "setTitle:", null, true); } catch (e) { logErr("watch start", e); } }' + NL + 'function addDockHint() { if (dockHint) return; try { const host = hostView(); if (!host) return; const W = device.width, H = device.height; let cx = W / 2, cy = H - 132; try { const dv = views("SBDockIconListView"); if (dv && dv.length) { const d0 = dv[0]; const b = d0.bounds(); const r = d0.convertRect_toView_(b, host); if (r && r.length === 4) { cx = Number(r[0]) + Number(r[2]) / 2; cy = Number(r[1]) - 16; } } } catch (e0) {} const lab = cls("UILabel").alloc().init(); lab.setFrame_([cx - 26, cy - 11, 52, 22]); lab.setText_("\u2303"); lab.setFont_(cls("UIFont").boldSystemFontOfSize_(16)); lab.setTextColor_(cls("UIColor").colorWithWhite_alpha_(1, 0.85)); lab.setTextAlignment_(1); lab.setBackgroundColor_(cls("UIColor").colorWithWhite_alpha_(1, 0.22)); lab.setClipsToBounds_(true); try { lab.layer().setCornerRadius_(11); } catch (e1) {} host.addSubview_(lab); const btn = cls("UIButton").buttonWithType_(0); btn.setFrame_([cx - 26, cy - 11, 52, 22]); btn.setTag_(888); btn.setBackgroundColor_(cls("UIColor").clearColor()); btn.addTarget_action_forControlEvents_(ctrl, "setTitle:", 1 << 6); host.addSubview_(btn); dockHint = btn; log("AppDrawer: dock hint"); } catch (e) { logErr("dock hint", e); } }' + NL + 'function main() {'
+
+          rep('function main() {', helpers)
+
+          rep('AppDrawer 0.8', 'AppDrawer 0.9')
+          rep('ready 0.8', 'ready 0.9')
+          open(p, 'w').write(s)
+
+          pj = json.load(open('tweaks/AppDrawer/package.json'))
+          pj['version'] = '0.9'
+          open('tweaks/AppDrawer/package.json', 'w').write(json.dumps(pj, ensure_ascii=False, indent=2) + NL)
+
+          pj = json.load(open('tweaks/AppDrawer/package.json'))
+          pj['script'] = open('tweaks/AppDrawer/tweak.js').read()
+          ver = pj['version']
+          path = 'packages/com.shef.appdrawer-%s.json' % ver
+          open(path, 'w').write(json.dumps(pj, ensure_ascii=False, indent=1))
+          h = hashlib.sha256(open(path, 'rb').read()).hexdigest()
+          repo = json.load(open('repo.json'))
+          for x in repo['packages']:
+              if x['id'] == 'com.shef.appdrawer':
+                  x['version'] = ver
+                  x['file'] = path
+                  x['sha256'] = h
+          open('repo.json', 'w').write(json.dumps(repo, ensure_ascii=False, indent=1))
+          print('built', path, h)
+          PY
+      - name: Commit
+        run: |
+          git config user.name "shef-bot"
+          git config user.email "shef-bot@users.noreply.github.com"
+          git add -A
+          if ! git diff --cached --quiet; then
+            git commit -m "AppDrawer 0.9: close in app switcher, dock hint"
+            git push
+          fi
