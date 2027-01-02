@@ -1,1 +1,1 @@
-AppDrawer 0.3 package rebuilt by workflow.
+AppDrawer 0.4 built; triggering Pages deploy.
