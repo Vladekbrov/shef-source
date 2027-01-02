@@ -1,4 +1,4 @@
-// AppDrawer 0.8 — swipe up on the home screen opens a full screen app list (Android style).
+// AppDrawer 0.9 — swipe up on the home screen opens a full screen app list (Android style).
 // The home screen itself is unchanged. Actions go through target-action with the setTitle: trick.
 
 let ctrl = null;            // one UIViewController, used only as the target of buttons and recognizers
@@ -21,6 +21,8 @@ let openTimer = null;
 let openT0 = 0;
 let openFrom = 70;
 let openDur = 0.34;
+let watchTimer = null;
+let dockHint = null;
 let win = null;
 let panelTop = 54;          // what went wrong the last time, shown in the drawer
 
@@ -299,6 +301,7 @@ function openDrawer() {
     } catch (e1) { logErr("own window", e1); win = null; host.addSubview_(panel); }
     open = true;
     startOpenAnim();
+    startWatch();
     if (swipeUp) swipeUp.setEnabled_(false);
     if (swipeDown) swipeDown.setEnabled_(false);
     log("AppDrawer: opened");
@@ -315,6 +318,7 @@ function closeDrawer() {
   try { if (win) { win.setHidden_(true); win = null; } } catch (e) { logErr("win close", e); }
   stopFling();
   stopOpenAnim();
+  stopWatch();
   panel = null; open = false; scrollView = null;
   if (switchedOn) { if (swipeUp) swipeUp.setEnabled_(true); if (swipeDown) swipeDown.setEnabled_(true); }
   log("AppDrawer: closed");
@@ -351,6 +355,11 @@ function handleScrollPan(g) { try { const st = Number(g.state()); const tr = g.t
 function stopOpenAnim() { try { if (openTimer) { openTimer.invalidate(); openTimer = null; } } catch (e) {} }
 function openTick() { try { if (!panel) { stopOpenAnim(); return; } const t = Math.min(1, (Date.now() - openT0) / 1000 / openDur); const k = (1 - t) * (1 - t); panel.setFrame_([0, panelTop + openFrom * k, device.width, device.height - panelTop]); panel.setAlpha_(Math.min(1, 0.45 + 0.9 * t)); if (t >= 1) { panel.setFrame_([0, panelTop, device.width, device.height - panelTop]); panel.setAlpha_(1); stopOpenAnim(); } } catch (e) { logErr("open anim", e); stopOpenAnim(); try { if (panel) { panel.setAlpha_(1); panel.setFrame_([0, panelTop, device.width, device.height - panelTop]); } } catch (x) {} } }
 function startOpenAnim() { stopOpenAnim(); try { openT0 = Date.now(); panel.setAlpha_(0.45); panel.setFrame_([0, panelTop + openFrom, device.width, device.height - panelTop]); openTimer = cls("NSTimer").scheduledTimerWithTimeInterval_target_selector_userInfo_repeats_(0.016, ctrl, "setTitle:", null, true); log("AppDrawer: open anim"); } catch (e) { logErr("open anim start", e); try { panel.setAlpha_(1); panel.setFrame_([0, panelTop, device.width, device.height - panelTop]); } catch (x) {} } }
+function switcherVisible() { try { const app = cls("UIApplication").sharedApplication(); const ws = app.windows(); const n = appCount(ws); for (let i = 0; i < n; i++) { const w = appAt(ws, i); if (!w) continue; if (safe(() => !!w.isHidden(), false)) continue; if (Number(safe(() => w.alpha(), 1)) < 0.05) continue; let nm = ""; try { nm = String(w.class()); } catch (e) { nm = String(w); } if (nm.indexOf("Switcher") >= 0) return true; } } catch (e) { logErr("switcher", e); } return false; }
+function watchTick() { try { if (!open) { stopWatch(); return; } if (switcherVisible()) { log("AppDrawer: switcher -> close"); closeDrawer(); } } catch (e) { logErr("watch", e); } }
+function stopWatch() { try { if (watchTimer) { watchTimer.invalidate(); watchTimer = null; } } catch (e) {} }
+function startWatch() { stopWatch(); try { watchTimer = cls("NSTimer").scheduledTimerWithTimeInterval_target_selector_userInfo_repeats_(0.3, ctrl, "setTitle:", null, true); } catch (e) { logErr("watch start", e); } }
+function addDockHint() { if (dockHint) return; try { const host = hostView(); if (!host) return; const W = device.width, H = device.height; let cx = W / 2, cy = H - 132; try { const dv = views("SBDockIconListView"); if (dv && dv.length) { const d0 = dv[0]; const b = d0.bounds(); const r = d0.convertRect_toView_(b, host); if (r && r.length === 4) { cx = Number(r[0]) + Number(r[2]) / 2; cy = Number(r[1]) - 16; } } } catch (e0) {} const lab = cls("UILabel").alloc().init(); lab.setFrame_([cx - 26, cy - 11, 52, 22]); lab.setText_("⌃"); lab.setFont_(cls("UIFont").boldSystemFontOfSize_(16)); lab.setTextColor_(cls("UIColor").colorWithWhite_alpha_(1, 0.85)); lab.setTextAlignment_(1); lab.setBackgroundColor_(cls("UIColor").colorWithWhite_alpha_(1, 0.22)); lab.setClipsToBounds_(true); try { lab.layer().setCornerRadius_(11); } catch (e1) {} host.addSubview_(lab); const btn = cls("UIButton").buttonWithType_(0); btn.setFrame_([cx - 26, cy - 11, 52, 22]); btn.setTag_(888); btn.setBackgroundColor_(cls("UIColor").clearColor()); btn.addTarget_action_forControlEvents_(ctrl, "setTitle:", 1 << 6); host.addSubview_(btn); dockHint = btn; log("AppDrawer: dock hint"); } catch (e) { logErr("dock hint", e); } }
 function main() {
   ctrl = cls("UIViewController").alloc().init();
   log("AppDrawer: ctrl " + (ctrl ? "ok" : "none"));
@@ -359,6 +368,7 @@ function main() {
     try {
       if (arg) {
         const isButton = safe(() => !!arg.isKindOfClass_(cls("UIButton")), false);
+        if (isButton && safe(() => Number(arg.tag()) === 888, false)) { openDrawer(); return; }
         if (isButton && panel) {
           const ours = safe(() => !!arg.isDescendantOfView_(panel), false);
           if (ours) {
@@ -393,6 +403,7 @@ function main() {
 try {
   main();
   setupGestures();
+  addDockHint();
   onPrefs(() => { if (open) closeDrawer(); });
   onSwitch((on) => {
     switchedOn = !!on;
@@ -401,4 +412,4 @@ try {
   });
 } catch (e) { logErr("startup", e); }
 
-log("AppDrawer: ready 0.8");
+log("AppDrawer: ready 0.9");
