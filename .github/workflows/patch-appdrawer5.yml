@@ -1,0 +1,74 @@
+name: Patch AppDrawer 0.7
+
+on:
+  push:
+    paths:
+      - .github/workflows/patch-appdrawer5.yml
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  patch:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Patch and build
+        run: |
+          python3 - <<'PY'
+          import json, hashlib
+          NL = chr(10)
+          p = 'tweaks/AppDrawer/tweak.js'
+          s = open(p).read()
+          def rep(old, new):
+              global s
+              assert old in s, old[:70]
+              s = s.replace(old, new, 1)
+
+          rep('let dragPan = null;', 'let dragPan = null;' + NL + 'let scrollPan = null;' + NL + 'let scrollStart = 0;' + NL + 'let maxOffset = 0;' + NL + 'let flingV = 0;' + NL + 'let flingTimer = null;')
+
+          rep('lay.setCornerRadius_(26);', 'let rr = 55;' + NL + '    try { rr = Number(cls("UIScreen").mainScreen()._displayCornerRadius()) || 55; } catch (e1) { rr = 55; }' + NL + '    lay.setCornerRadius_(rr);')
+
+          rep('  sv.setContentSize_([0, 0, W, contentH]);', '  sv.setContentSize_([0, 0, W, contentH]);' + NL + '  maxOffset = Math.max(0, contentH - (H - panelTop - 52));' + NL + '  try {' + NL + '    sv.setDelaysContentTouches_(false);' + NL + '    sv.setCanCancelContentTouches_(false);' + NL + '    try { sv.panGestureRecognizer().setEnabled_(false); } catch (e0) {}' + NL + '    scrollPan = cls("UIPanGestureRecognizer").alloc().initWithTarget_action_(ctrl, "setTitle:");' + NL + '    sv.addGestureRecognizer_(scrollPan);' + NL + '    log("AppDrawer: scroll pan added");' + NL + '  } catch (e) { logErr("scroll pan", e); }')
+
+          rep('  panel = null; open = false; scrollView = null;' + NL + '  if (switchedOn)', '  stopFling();' + NL + '  panel = null; open = false; scrollView = null;' + NL + '  if (switchedOn)')
+
+          rep('      const isPan = safe(() => !!arg.isKindOfClass_(cls("UIPanGestureRecognizer")), false);' + NL + '      if (isPan && dragPan && safe(() => !!arg.isEqual_(dragPan), false)) { handlePan(arg); return; }', '      const isPan = safe(() => !!arg.isKindOfClass_(cls("UIPanGestureRecognizer")), false);' + NL + '      if (isPan && dragPan && safe(() => !!arg.isEqual_(dragPan), false)) { handlePan(arg); return; }' + NL + '      if (isPan && scrollPan && safe(() => !!arg.isEqual_(scrollPan), false)) { handleScrollPan(arg); return; }' + NL + '      const isTimer = safe(() => !!arg.isKindOfClass_(cls("NSTimer")), false);' + NL + '      if (isTimer && flingTimer && safe(() => !!arg.isEqual_(flingTimer), false)) { flingTick(); return; }')
+
+          helpers = 'function stopFling() { try { if (flingTimer) { flingTimer.invalidate(); flingTimer = null; } } catch (e) {} flingV = 0; }' + NL + 'function flingTick() { try { if (!scrollView) { stopFling(); return; } const co = scrollView.contentOffset(); let y = (co && co.length > 1) ? Number(co[1]) : 0; y = y - flingV / 60; if (y < 0) { y = 0; flingV = 0; } if (y > maxOffset) { y = maxOffset; flingV = 0; } scrollView.setContentOffset_([0, y]); flingV = flingV * 0.94; if (Math.abs(flingV) < 40) stopFling(); } catch (e) { logErr("fling", e); stopFling(); } }' + NL + 'function startFling(v) { stopFling(); if (Math.abs(v) < 120) return; flingV = v; try { flingTimer = cls("NSTimer").scheduledTimerWithTimeInterval_target_selector_userInfo_repeats_(0.016, ctrl, "setTitle:", null, true); } catch (e) { logErr("timer", e); } }' + NL + 'function handleScrollPan(g) { try { const st = Number(g.state()); const tr = g.translationInView_(scrollView); const ty = (tr && tr.length > 1) ? Number(tr[1]) : 0; if (st === 1) { stopFling(); const co = scrollView.contentOffset(); scrollStart = (co && co.length > 1) ? Number(co[1]) : 0; } if (st === 2) { let y = scrollStart - ty; if (y < 0) y = 0; if (y > maxOffset) y = maxOffset; scrollView.setContentOffset_([0, y]); } if (st === 3) { const vel = g.velocityInView_(scrollView); const vy = (vel && vel.length > 1) ? Number(vel[1]) : 0; startFling(vy); } } catch (e) { logErr("scroll pan", e); } }' + NL + 'function main() {'
+
+          rep('function main() {', helpers)
+
+          rep('AppDrawer 0.6', 'AppDrawer 0.7')
+          rep('ready 0.6', 'ready 0.7')
+          open(p, 'w').write(s)
+
+          pj = json.load(open('tweaks/AppDrawer/package.json'))
+          pj['version'] = '0.7'
+          open('tweaks/AppDrawer/package.json', 'w').write(json.dumps(pj, ensure_ascii=False, indent=2) + NL)
+
+          pj = json.load(open('tweaks/AppDrawer/package.json'))
+          pj['script'] = open('tweaks/AppDrawer/tweak.js').read()
+          ver = pj['version']
+          path = 'packages/com.shef.appdrawer-%s.json' % ver
+          open(path, 'w').write(json.dumps(pj, ensure_ascii=False, indent=1))
+          h = hashlib.sha256(open(path, 'rb').read()).hexdigest()
+          repo = json.load(open('repo.json'))
+          for x in repo['packages']:
+              if x['id'] == 'com.shef.appdrawer':
+                  x['version'] = ver
+                  x['file'] = path
+                  x['sha256'] = h
+          open('repo.json', 'w').write(json.dumps(repo, ensure_ascii=False, indent=1))
+          print('built', path, h)
+          PY
+      - name: Commit
+        run: |
+          git config user.name "shef-bot"
+          git config user.email "shef-bot@users.noreply.github.com"
+          git add -A
+          if ! git diff --cached --quiet; then
+            git commit -m "AppDrawer 0.7: custom scroll with fling, iPhone corner radius"
+            git push
+          fi
