@@ -1,4 +1,4 @@
-// AppDrawer 0.7 — swipe up on the home screen opens a full screen app list (Android style).
+// AppDrawer 0.8 — swipe up on the home screen opens a full screen app list (Android style).
 // The home screen itself is unchanged. Actions go through target-action with the setTitle: trick.
 
 let ctrl = null;            // one UIViewController, used only as the target of buttons and recognizers
@@ -17,6 +17,10 @@ let scrollStart = 0;
 let maxOffset = 0;
 let flingV = 0;
 let flingTimer = null;
+let openTimer = null;
+let openT0 = 0;
+let openFrom = 70;
+let openDur = 0.34;
 let win = null;
 let panelTop = 54;          // what went wrong the last time, shown in the drawer
 
@@ -100,6 +104,8 @@ function columns() {
   return c;
 }
 
+function iconSize() { let s = 56; try { s = Math.round(Number(pref("iconSize"))); } catch (e) { s = 56; } if (!(s >= 32 && s <= 84)) s = 56; return s; }
+
 function makeButton(x, y, w, h, tag) {
   const b = cls("UIButton").buttonWithType_(0);
   b.setFrame_([x, y, w, h]);
@@ -157,7 +163,9 @@ function buildDrawer() {
     hd.addGestureRecognizer_(dragPan);
   } catch (e) { logErr("header", e); }
 
-  const pad = 8, cellH = 92, topPad = 34;
+  const pad = 8, topPad = 34;
+  const iconPx = iconSize();
+  const cellH = iconPx + 40;
   const cellW = (W - pad * 2) / cols;
   const rows = Math.max(1, Math.ceil(apps.length / cols));
   const contentH = Math.max(H - panelTop, topPad + rows * cellH + 20);
@@ -206,16 +214,16 @@ function buildDrawer() {
       const img = iconFor(app.id);
       if (img) {
         const iv = cls("UIImageView").alloc().init();
-        iv.setFrame_([x + (cellW - 56) / 2, y + 6, 56, 56]);
+        iv.setFrame_([x + (cellW - iconPx) / 2, y + 6, iconPx, iconPx]);
         iv.setImage_(img);
         iv.setContentMode_(2);
         sv.addSubview_(iv);
       } else {
         // a letter tile when there is no icon
         const tile = cls("UILabel").alloc().init();
-        tile.setFrame_([x + (cellW - 56) / 2, y + 6, 56, 56]);
+        tile.setFrame_([x + (cellW - iconPx) / 2, y + 6, iconPx, iconPx]);
         tile.setText_(String(app.name).slice(0, 1).toUpperCase());
-        tile.setFont_(cls("UIFont").boldSystemFontOfSize_(26));
+        tile.setFont_(cls("UIFont").boldSystemFontOfSize_(Math.round(iconPx * 0.46)));
         tile.setTextColor_(white);
         tile.setTextAlignment_(1);
         tile.setBackgroundColor_(cls("UIColor").colorWithWhite_alpha_(1, 0.18));
@@ -224,7 +232,7 @@ function buildDrawer() {
       }
 
       const lbl = cls("UILabel").alloc().init();
-      lbl.setFrame_([x + 2, y + 63, cellW - 4, 27]);
+      lbl.setFrame_([x + 2, y + iconPx + 8, cellW - 4, 27]);
       lbl.setText_(app.name);
       lbl.setFont_(font);
       lbl.setTextColor_(white);
@@ -283,13 +291,14 @@ function openDrawer() {
       if (scene) win = cls("UIWindow").alloc().initWithWindowScene_(scene);
       else win = cls("UIWindow").alloc().initWithFrame_([0, 0, device.width, device.height]);
       win.setFrame_([0, 0, device.width, device.height]);
-      win.setWindowLevel_(1100);
+      win.setWindowLevel_(100);
       win.setBackgroundColor_(cls("UIColor").clearColor());
       win.setHidden_(false);
       win.addSubview_(panel);
       log("AppDrawer: own window");
     } catch (e1) { logErr("own window", e1); win = null; host.addSubview_(panel); }
     open = true;
+    startOpenAnim();
     if (swipeUp) swipeUp.setEnabled_(false);
     if (swipeDown) swipeDown.setEnabled_(false);
     log("AppDrawer: opened");
@@ -305,6 +314,7 @@ function closeDrawer() {
   try { if (panel) { panel.setHidden_(true); panel.removeFromSuperview(); } } catch (e) { logErr("close", e); }
   try { if (win) { win.setHidden_(true); win = null; } } catch (e) { logErr("win close", e); }
   stopFling();
+  stopOpenAnim();
   panel = null; open = false; scrollView = null;
   if (switchedOn) { if (swipeUp) swipeUp.setEnabled_(true); if (swipeDown) swipeDown.setEnabled_(true); }
   log("AppDrawer: closed");
@@ -338,6 +348,9 @@ function stopFling() { try { if (flingTimer) { flingTimer.invalidate(); flingTim
 function flingTick() { try { if (!scrollView) { stopFling(); return; } const co = scrollView.contentOffset(); let y = (co && co.length > 1) ? Number(co[1]) : 0; y = y - flingV / 60; if (y < 0) { y = 0; flingV = 0; } if (y > maxOffset) { y = maxOffset; flingV = 0; } scrollView.setContentOffset_([0, y]); flingV = flingV * 0.94; if (Math.abs(flingV) < 40) stopFling(); } catch (e) { logErr("fling", e); stopFling(); } }
 function startFling(v) { stopFling(); if (Math.abs(v) < 120) return; flingV = v; try { flingTimer = cls("NSTimer").scheduledTimerWithTimeInterval_target_selector_userInfo_repeats_(0.016, ctrl, "setTitle:", null, true); } catch (e) { logErr("timer", e); } }
 function handleScrollPan(g) { try { const st = Number(g.state()); const tr = g.translationInView_(scrollView); const ty = (tr && tr.length > 1) ? Number(tr[1]) : 0; if (st === 1) { stopFling(); const co = scrollView.contentOffset(); scrollStart = (co && co.length > 1) ? Number(co[1]) : 0; } if (st === 2) { let y = scrollStart - ty; if (y < 0) y = 0; if (y > maxOffset) y = maxOffset; scrollView.setContentOffset_([0, y]); } if (st === 3) { const vel = g.velocityInView_(scrollView); const vy = (vel && vel.length > 1) ? Number(vel[1]) : 0; startFling(vy); } } catch (e) { logErr("scroll pan", e); } }
+function stopOpenAnim() { try { if (openTimer) { openTimer.invalidate(); openTimer = null; } } catch (e) {} }
+function openTick() { try { if (!panel) { stopOpenAnim(); return; } const t = Math.min(1, (Date.now() - openT0) / 1000 / openDur); const k = (1 - t) * (1 - t); panel.setFrame_([0, panelTop + openFrom * k, device.width, device.height - panelTop]); panel.setAlpha_(Math.min(1, 0.45 + 0.9 * t)); if (t >= 1) { panel.setFrame_([0, panelTop, device.width, device.height - panelTop]); panel.setAlpha_(1); stopOpenAnim(); } } catch (e) { logErr("open anim", e); stopOpenAnim(); try { if (panel) { panel.setAlpha_(1); panel.setFrame_([0, panelTop, device.width, device.height - panelTop]); } } catch (x) {} } }
+function startOpenAnim() { stopOpenAnim(); try { openT0 = Date.now(); panel.setAlpha_(0.45); panel.setFrame_([0, panelTop + openFrom, device.width, device.height - panelTop]); openTimer = cls("NSTimer").scheduledTimerWithTimeInterval_target_selector_userInfo_repeats_(0.016, ctrl, "setTitle:", null, true); log("AppDrawer: open anim"); } catch (e) { logErr("open anim start", e); try { panel.setAlpha_(1); panel.setFrame_([0, panelTop, device.width, device.height - panelTop]); } catch (x) {} } }
 function main() {
   ctrl = cls("UIViewController").alloc().init();
   log("AppDrawer: ctrl " + (ctrl ? "ok" : "none"));
@@ -368,6 +381,7 @@ function main() {
       if (isPan && scrollPan && safe(() => !!arg.isEqual_(scrollPan), false)) { handleScrollPan(arg); return; }
       const isTimer = safe(() => !!arg.isKindOfClass_(cls("NSTimer")), false);
       if (isTimer && flingTimer && safe(() => !!arg.isEqual_(flingTimer), false)) { flingTick(); return; }
+      if (isTimer && openTimer && safe(() => !!arg.isEqual_(openTimer), false)) { openTick(); return; }
       }
     } catch (e) { logErr("hook", e); }
     orig(arg);
@@ -387,4 +401,4 @@ try {
   });
 } catch (e) { logErr("startup", e); }
 
-log("AppDrawer: ready 0.7");
+log("AppDrawer: ready 0.8");
