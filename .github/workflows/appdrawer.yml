@@ -1,0 +1,47 @@
+name: Build AppDrawer package
+
+on:
+  push:
+    paths:
+      - tweaks/AppDrawer/tweak.js
+      - tweaks/AppDrawer/package.json
+      - .github/workflows/appdrawer.yml
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build package
+        run: |
+          python3 - <<'PY'
+          import json, hashlib
+          base = 'tweaks/AppDrawer'
+          pkg = json.load(open(base + '/package.json'))
+          pkg['script'] = open(base + '/tweak.js').read()
+          ver = pkg['version']
+          path = 'packages/com.shef.appdrawer-%s.json' % ver
+          open(path, 'w').write(json.dumps(pkg, ensure_ascii=False, indent=1))
+          h = hashlib.sha256(open(path, 'rb').read()).hexdigest()
+          repo = json.load(open('repo.json'))
+          for p in repo['packages']:
+              if p['id'] == 'com.shef.appdrawer':
+                  p['version'] = ver
+                  p['file'] = path
+                  p['sha256'] = h
+          open('repo.json', 'w').write(json.dumps(repo, ensure_ascii=False, indent=1))
+          print('sha', h)
+          PY
+      - name: Commit
+        run: |
+          git config user.name "shef-bot"
+          git config user.email "shef-bot@users.noreply.github.com"
+          git add -A
+          if ! git diff --cached --quiet; then
+            git commit -m "Build AppDrawer package"
+            git push
+          fi

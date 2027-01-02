@@ -1,0 +1,305 @@
+// AppDrawer 0.3 — swipe up on the home screen opens a full screen app list (Android style).
+// The home screen itself is unchanged. Actions go through target-action with the setTitle: trick.
+
+let ctrl = null;            // one UIViewController, used only as the target of buttons and recognizers
+let swipeUp = null;         // opens the drawer
+let swipeDown = null;       // closes the drawer
+let panel = null;           // root view of the open drawer
+let apps = [];              // [{ id, name }]
+let open = false;
+let gesturesDone = false;
+let switchedOn = true;
+let lastNote = "";          // what went wrong the last time, shown in the drawer
+
+function logErr(what, e) { try { log("AppDrawer: " + what + ": " + e); } catch (x) {} }
+function safe(fn, dflt) { try { const v = fn(); return v === undefined ? dflt : v; } catch (e) { return dflt; } }
+
+// ---------- the app list: the same API jinsb's own Apps tab uses ----------
+
+function appCount(arr) {
+  if (!arr) return 0;
+  if (Array.isArray(arr)) return arr.length;
+  const c = safe(() => arr.count(), null);
+  if (c !== null) return Number(c);
+  const l = safe(() => arr.length(), null);
+  return l === null ? 0 : Number(l);
+}
+
+function appAt(arr, i) {
+  if (Array.isArray(arr)) return arr[i];
+  return safe(() => arr.objectAtIndex_(i), null);
+}
+
+function loadApps() {
+  const out = [];
+  try {
+    const ws = cls("LSApplicationWorkspace");
+    if (!ws) { lastNote = "no LSApplicationWorkspace"; log("AppDrawer: " + lastNote); return out; }
+    const w = safe(() => ws.defaultWorkspace(), null);
+    if (!w) { lastNote = "no defaultWorkspace"; log("AppDrawer: " + lastNote); return out; }
+    const all = safe(() => w.allInstalledApplications(), null);
+    if (!all) { lastNote = "allInstalledApplications is nil"; log("AppDrawer: " + lastNote); return out; }
+    const n = appCount(all);
+    log("AppDrawer: installed " + n);
+    for (let i = 0; i < n; i++) {
+      try {
+        const a = appAt(all, i);
+        if (!a) continue;
+        const type = safe(() => a.applicationType(), "");
+        if (type && String(type) !== "User") continue;
+        let id = safe(() => a.applicationIdentifier(), null);
+        if (!id) id = safe(() => a.bundleIdentifier(), null);
+        if (!id || typeof id !== "string") continue;
+        let name = safe(() => a.localizedName(), null);
+        if (!name || typeof name !== "string") name = id;
+        out.push({ id: id, name: name });
+      } catch (e) { logErr("app " + i, e); }
+    }
+    out.sort((x, y) => { try { return String(x.name).localeCompare(String(y.name)); } catch (e) { return 0; } });
+    log("AppDrawer: apps " + out.length);
+    if (!out.length) lastNote = "0 of " + n + " installed apps";
+  } catch (e) { lastNote = String(e); logErr("loadApps", e); }
+  return out;
+}
+
+function iconFor(bid) {
+  // the same method jinsb's Apps tab uses to draw an app icon
+  const img = safe(() => cls("UIImage")._applicationIconImageForBundleIdentifier_format_(bid, 2), null);
+  return img || null;
+}
+
+function openApp(index) {
+  const app = apps[index];
+  if (!app) return;
+  log("AppDrawer: open " + app.name + " (" + app.id + ")");
+  closeDrawer();
+  try {
+    cls("UIApplication").sharedApplication().launchApplicationWithIdentifier_suspended_(app.id, false);
+  } catch (e) {
+    logErr("launch, trying workspace", e);
+    try { cls("LSApplicationWorkspace").defaultWorkspace().openApplicationWithBundleID_(app.id); }
+    catch (e2) { logErr("openApplication", e2); }
+  }
+}
+
+// ---------- the drawer view ----------
+
+function columns() {
+  let c = 4;
+  try { c = Math.round(Number(pref("columns"))); } catch (e) { c = 4; }
+  if (!(c >= 3 && c <= 6)) c = 4;
+  return c;
+}
+
+function makeButton(x, y, w, h, tag) {
+  const b = cls("UIButton").buttonWithType_(0);
+  b.setFrame_([x, y, w, h]);
+  b.setTag_(tag);
+  b.setBackgroundColor_(cls("UIColor").clearColor());
+  b.addTarget_action_forControlEvents_(ctrl, "setTitle:", 1 << 6);
+  return b;
+}
+
+function buildDrawer() {
+  const W = device.width, H = device.height;
+  const cols = columns();
+  apps = loadApps();
+
+  const root = cls("UIView").alloc().init();
+  root.setFrame_([0, 0, W, H]);
+  root.setBackgroundColor_(cls("UIColor").blackColor().colorWithAlphaComponent_(0.82));
+
+  const sv = cls("UIScrollView").alloc().init();
+  sv.setFrame_([0, 0, W, H]);
+  sv.setBackgroundColor_(cls("UIColor").clearColor());
+  sv.setShowsVerticalScrollIndicator_(true);
+  sv.setAlwaysBounceVertical_(true);
+
+  const pad = 8, cellH = 92, topPad = 34;
+  const cellW = (W - pad * 2) / cols;
+  const rows = Math.max(1, Math.ceil(apps.length / cols));
+  const contentH = Math.max(H, topPad + rows * cellH + 20);
+  sv.setContentSize_([0, 0, W, contentH]);
+
+  // a tap on the dimmed background closes the drawer (tag -1)
+  try {
+    const bg = cls("UIButton").buttonWithType_(0);
+    bg.setFrame_([0, 0, W, contentH]);
+    bg.setTag_(-1);
+    bg.addTarget_action_forControlEvents_(ctrl, "setTitle:", 1 << 6);
+    sv.addSubview_(bg);
+  } catch (e) { logErr("background", e); }
+
+  // heading
+  try {
+    const h = cls("UILabel").alloc().init();
+    h.setFrame_([pad, 8, W - pad * 2, 22]);
+    h.setText_("Приложения · " + apps.length);
+    h.setFont_(cls("UIFont").boldSystemFontOfSize_(13));
+    h.setTextColor_(cls("UIColor").whiteColor());
+    h.setTextAlignment_(1);
+    h.setBackgroundColor_(cls("UIColor").clearColor());
+    sv.addSubview_(h);
+  } catch (e) { logErr("heading", e); }
+
+  const white = cls("UIColor").whiteColor();
+  const font = cls("UIFont").systemFontOfSize_(11);
+
+  for (let i = 0; i < apps.length; i++) {
+    try {
+      const app = apps[i];
+      const row = Math.floor(i / cols), col = i % cols;
+      const x = pad + col * cellW, y = topPad + row * cellH;
+
+      const img = iconFor(app.id);
+      if (img) {
+        const iv = cls("UIImageView").alloc().init();
+        iv.setFrame_([x + (cellW - 56) / 2, y + 6, 56, 56]);
+        iv.setImage_(img);
+        iv.setContentMode_(2);
+        sv.addSubview_(iv);
+      } else {
+        // a letter tile when there is no icon
+        const tile = cls("UILabel").alloc().init();
+        tile.setFrame_([x + (cellW - 56) / 2, y + 6, 56, 56]);
+        tile.setText_(String(app.name).slice(0, 1).toUpperCase());
+        tile.setFont_(cls("UIFont").boldSystemFontOfSize_(26));
+        tile.setTextColor_(white);
+        tile.setTextAlignment_(1);
+        tile.setBackgroundColor_(cls("UIColor").colorWithWhite_alpha_(1, 0.18));
+        tile.setClipsToBounds_(true);
+        sv.addSubview_(tile);
+      }
+
+      const lbl = cls("UILabel").alloc().init();
+      lbl.setFrame_([x + 2, y + 63, cellW - 4, 27]);
+      lbl.setText_(app.name);
+      lbl.setFont_(font);
+      lbl.setTextColor_(white);
+      lbl.setTextAlignment_(1);
+      lbl.setNumberOfLines_(2);
+      lbl.setBackgroundColor_(cls("UIColor").clearColor());
+      sv.addSubview_(lbl);
+
+      sv.addSubview_(makeButton(x, y, cellW, cellH, i));
+    } catch (e) { logErr("cell " + i, e); }
+  }
+
+  // if nothing came through, say so in the middle of the screen
+  if (!apps.length) {
+    try {
+      const m = cls("UILabel").alloc().init();
+      m.setFrame_([16, H / 2 - 30, W - 32, 60]);
+      m.setText_("Список приложений пуст: " + (lastNote || "неизвестная ошибка"));
+      m.setFont_(cls("UIFont").systemFontOfSize_(15));
+      m.setTextColor_(white);
+      m.setTextAlignment_(1);
+      m.setNumberOfLines_(4);
+      m.setBackgroundColor_(cls("UIColor").clearColor());
+      sv.addSubview_(m);
+    } catch (e) { logErr("note", e); }
+  }
+
+  root.addSubview_(sv);
+  log("AppDrawer: built " + apps.length + " cells in " + rows + " rows");
+  return root;
+}
+
+function hostView() {
+  const a = safe(() => views("SBHomeScreenWindow"), null);
+  if (a && a.length) return a[0];
+  const b = safe(() => views("UIWindow"), null);
+  if (b && b.length) return b[0];
+  return null;
+}
+
+function openDrawer() {
+  if (open) return;
+  try {
+    if (!switchedOn) return;
+    const host = hostView();
+    if (!host) { log("AppDrawer: no host window"); return; }
+    panel = buildDrawer();
+    host.addSubview_(panel);
+    open = true;
+    log("AppDrawer: opened");
+  } catch (e) {
+    logErr("openDrawer", e);
+    try { if (panel) panel.removeFromSuperview(); } catch (x) {}
+    panel = null; open = false;
+  }
+}
+
+function closeDrawer() {
+  if (!open && !panel) return;
+  try { if (panel) { panel.setHidden_(true); panel.removeFromSuperview(); } } catch (e) { logErr("close", e); }
+  panel = null; open = false;
+  log("AppDrawer: closed");
+}
+
+function toggle() { if (open) closeDrawer(); else openDrawer(); }
+
+// ---------- gestures on the home screen ----------
+
+function setupGestures() {
+  if (gesturesDone) return;
+  try {
+    const host = hostView();
+    if (!host) return;
+    swipeUp = cls("UISwipeGestureRecognizer").alloc().initWithTarget_action_(ctrl, "setTitle:");
+    swipeUp.setDirection_(4);
+    host.addGestureRecognizer_(swipeUp);
+    swipeDown = cls("UISwipeGestureRecognizer").alloc().initWithTarget_action_(ctrl, "setTitle:");
+    swipeDown.setDirection_(8);
+    host.addGestureRecognizer_(swipeDown);
+    gesturesDone = true;
+    log("AppDrawer: gestures added");
+  } catch (e) { logErr("setupGestures", e); }
+}
+
+// ---------- the one hook: the sender arrives as the argument of setTitle: ----------
+
+function main() {
+  ctrl = cls("UIViewController").alloc().init();
+  log("AppDrawer: ctrl " + (ctrl ? "ok" : "none"));
+
+  hook("UIViewController", "setTitle:", (self, orig, arg) => {
+    try {
+      if (arg) {
+        const isButton = safe(() => !!arg.isKindOfClass_(cls("UIButton")), false);
+        if (isButton && panel) {
+          const ours = safe(() => !!arg.isDescendantOfView_(panel), false);
+          if (ours) {
+            const t = Number(arg.tag());
+            if (t < 0) closeDrawer(); else openApp(t);
+            return;
+          }
+        }
+        const isSwipe = safe(() => !!arg.isKindOfClass_(cls("UISwipeGestureRecognizer")), false);
+        if (isSwipe) {
+          const mine = safe(() => (!!swipeUp && !!arg.isEqual_(swipeUp)) || (!!swipeDown && !!arg.isEqual_(swipeDown)), false);
+          if (mine) {
+            const dir = Number(arg.direction());
+            if (dir === 4) toggle(); else if (dir === 8) closeDrawer();
+            return;
+          }
+        }
+      }
+    } catch (e) { logErr("hook", e); }
+    orig(arg);
+  });
+  log("AppDrawer: hook installed");
+}
+
+try {
+  main();
+  setupGestures();
+  onPrefs(() => { if (open) closeDrawer(); });
+  onSwitch((on) => {
+    switchedOn = !!on;
+    if (!switchedOn) { closeDrawer(); if (swipeUp) swipeUp.setEnabled_(false); if (swipeDown) swipeDown.setEnabled_(false); }
+    else if (swipeUp) { swipeUp.setEnabled_(true); if (swipeDown) swipeDown.setEnabled_(true); }
+  });
+} catch (e) { logErr("startup", e); }
+
+log("AppDrawer: ready 0.3");
