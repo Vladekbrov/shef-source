@@ -1,0 +1,88 @@
+name: Patch AppDrawer 0.8
+
+on:
+  push:
+    paths:
+      - .github/workflows/patch-appdrawer6.yml
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  patch:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Patch and build
+        run: |
+          python3 - <<'PY'
+          import json, hashlib
+          NL = chr(10)
+          p = 'tweaks/AppDrawer/tweak.js'
+          s = open(p).read()
+          def rep(old, new):
+              global s
+              assert old in s, old[:70]
+              s = s.replace(old, new, 1)
+
+          rep('let flingTimer = null;', 'let flingTimer = null;' + NL + 'let openTimer = null;' + NL + 'let openT0 = 0;' + NL + 'let openFrom = 70;' + NL + 'let openDur = 0.34;')
+
+          rep('function makeButton(x, y, w, h, tag) {', 'function iconSize() { let s = 56; try { s = Math.round(Number(pref("iconSize"))); } catch (e) { s = 56; } if (!(s >= 32 && s <= 84)) s = 56; return s; }' + NL + NL + 'function makeButton(x, y, w, h, tag) {')
+
+          rep('  const pad = 8, cellH = 92, topPad = 34;', '  const pad = 8, topPad = 34;' + NL + '  const iconPx = iconSize();' + NL + '  const cellH = iconPx + 40;')
+
+          rep('iv.setFrame_([x + (cellW - 56) / 2, y + 6, 56, 56]);', 'iv.setFrame_([x + (cellW - iconPx) / 2, y + 6, iconPx, iconPx]);')
+
+          rep('tile.setFrame_([x + (cellW - 56) / 2, y + 6, 56, 56]);', 'tile.setFrame_([x + (cellW - iconPx) / 2, y + 6, iconPx, iconPx]);')
+
+          rep('tile.setFont_(cls("UIFont").boldSystemFontOfSize_(26));', 'tile.setFont_(cls("UIFont").boldSystemFontOfSize_(Math.round(iconPx * 0.46)));')
+
+          rep('lbl.setFrame_([x + 2, y + 63, cellW - 4, 27]);', 'lbl.setFrame_([x + 2, y + iconPx + 8, cellW - 4, 27]);')
+
+          rep('win.setWindowLevel_(1100);', 'win.setWindowLevel_(100);')
+
+          rep('    open = true;' + NL + '    if (swipeUp) swipeUp.setEnabled_(false);', '    open = true;' + NL + '    startOpenAnim();' + NL + '    if (swipeUp) swipeUp.setEnabled_(false);')
+
+          rep('      if (isTimer && flingTimer && safe(() => !!arg.isEqual_(flingTimer), false)) { flingTick(); return; }', '      if (isTimer && flingTimer && safe(() => !!arg.isEqual_(flingTimer), false)) { flingTick(); return; }' + NL + '      if (isTimer && openTimer && safe(() => !!arg.isEqual_(openTimer), false)) { openTick(); return; }')
+
+          rep('  stopFling();' + NL + '  panel = null; open = false; scrollView = null;', '  stopFling();' + NL + '  stopOpenAnim();' + NL + '  panel = null; open = false; scrollView = null;')
+
+          anim = 'function stopOpenAnim() { try { if (openTimer) { openTimer.invalidate(); openTimer = null; } } catch (e) {} }' + NL + 'function openTick() { try { if (!panel) { stopOpenAnim(); return; } const t = Math.min(1, (Date.now() - openT0) / 1000 / openDur); const k = (1 - t) * (1 - t); panel.setFrame_([0, panelTop + openFrom * k, device.width, device.height - panelTop]); panel.setAlpha_(Math.min(1, 0.45 + 0.9 * t)); if (t >= 1) { panel.setFrame_([0, panelTop, device.width, device.height - panelTop]); panel.setAlpha_(1); stopOpenAnim(); } } catch (e) { logErr("open anim", e); stopOpenAnim(); try { if (panel) { panel.setAlpha_(1); panel.setFrame_([0, panelTop, device.width, device.height - panelTop]); } } catch (x) {} } }' + NL + 'function startOpenAnim() { stopOpenAnim(); try { openT0 = Date.now(); panel.setAlpha_(0.45); panel.setFrame_([0, panelTop + openFrom, device.width, device.height - panelTop]); openTimer = cls("NSTimer").scheduledTimerWithTimeInterval_target_selector_userInfo_repeats_(0.016, ctrl, "setTitle:", null, true); log("AppDrawer: open anim"); } catch (e) { logErr("open anim start", e); try { panel.setAlpha_(1); panel.setFrame_([0, panelTop, device.width, device.height - panelTop]); } catch (x) {} } }' + NL + 'function main() {'
+
+          rep('function main() {', anim)
+
+          rep('AppDrawer 0.7', 'AppDrawer 0.8')
+          rep('ready 0.7', 'ready 0.8')
+          open(p, 'w').write(s)
+
+          pj = json.load(open('tweaks/AppDrawer/package.json'))
+          if not any(x.get('key') == 'iconSize' for x in pj.get('prefs', [])):
+              pj.setdefault('prefs', []).append({'key': 'iconSize', 'title': 'Icon Size', 'kind': 'slider', 'default': 56, 'min': 32, 'max': 84, 'step': 2})
+          pj['version'] = '0.8'
+          open('tweaks/AppDrawer/package.json', 'w').write(json.dumps(pj, ensure_ascii=False, indent=2) + NL)
+
+          pj = json.load(open('tweaks/AppDrawer/package.json'))
+          pj['script'] = open('tweaks/AppDrawer/tweak.js').read()
+          ver = pj['version']
+          path = 'packages/com.shef.appdrawer-%s.json' % ver
+          open(path, 'w').write(json.dumps(pj, ensure_ascii=False, indent=1))
+          h = hashlib.sha256(open(path, 'rb').read()).hexdigest()
+          repo = json.load(open('repo.json'))
+          for x in repo['packages']:
+              if x['id'] == 'com.shef.appdrawer':
+                  x['version'] = ver
+                  x['file'] = path
+                  x['sha256'] = h
+          open('repo.json', 'w').write(json.dumps(repo, ensure_ascii=False, indent=1))
+          print('built', path, h)
+          PY
+      - name: Commit
+        run: |
+          git config user.name "shef-bot"
+          git config user.email "shef-bot@users.noreply.github.com"
+          git add -A
+          if ! git diff --cached --quiet; then
+            git commit -m "AppDrawer 0.8: icon size pref, lower window level, smooth open"
+            git push
+          fi
