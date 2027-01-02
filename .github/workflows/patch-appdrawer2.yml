@@ -3,7 +3,7 @@ name: Patch AppDrawer 0.4
 on:
   push:
     paths:
-      - .github/workflows/patch-appdrawer.yml
+      - .github/workflows/patch-appdrawer2.yml
   workflow_dispatch:
 
 permissions:
@@ -18,52 +18,26 @@ jobs:
         run: |
           python3 - <<'PY'
           import json, hashlib
+          NL = chr(10)
           p = 'tweaks/AppDrawer/tweak.js'
           s = open(p).read()
           def rep(old, new):
               global s
               assert old in s, old[:60]
               s = s.replace(old, new, 1)
-          rep('let lastNote = "";', 'let lastNote = "";\nlet scrollView = null;')
-          rep('const sv = cls("UIScrollView").alloc().init();', 'const sv = cls("UIScrollView").alloc().init();\n  scrollView = sv;')
-          rep('''    panel = buildDrawer();
-    host.addSubview_(panel);
-    open = true;''', '''    panel = buildDrawer();
-    host.addSubview_(panel);
-    open = true;
-    if (swipeUp) swipeUp.setEnabled_(false);
-    if (swipeDown) swipeDown.setEnabled_(false);''')
-          rep('''  panel = null; open = false;
-  log("AppDrawer: closed");''', '''  panel = null; open = false; scrollView = null;
-  if (switchedOn) { if (swipeUp) swipeUp.setEnabled_(true); if (swipeDown) swipeDown.setEnabled_(true); }
-  log("AppDrawer: closed");''')
-          rep('''  } catch (e) { logErr("heading", e); }''', '''  } catch (e) { logErr("heading", e); }
-
-  // close button
-  try {
-    const xb = cls("UIButton").buttonWithType_(0);
-    xb.setFrame_([W - 44, 4, 40, 30]);
-    xb.setTitle_forState_("\u2715", 0);
-    xb.setTag_(-1);
-    xb.addTarget_action_forControlEvents_(ctrl, "setTitle:", 1 << 6);
-    sv.addSubview_(xb);
-  } catch (e) { logErr("close button", e); }''')
-          rep('''  log("AppDrawer: hook installed");''', '''  log("AppDrawer: hook installed");
-
-  hook("UIScrollView", "setContentOffset:animated:", (self, orig, pt, animated) => {
-    try {
-      if (scrollView && self.isEqual_(scrollView) && pt && pt[1] < -50) closeDrawer();
-    } catch (e) { logErr("scroll hook", e); }
-    orig(pt, animated);
-  });
-  log("AppDrawer: scroll hook installed");''')
+          rep('let lastNote = "";', 'let lastNote = "";' + NL + 'let scrollView = null;')
+          rep('const sv = cls("UIScrollView").alloc().init();', 'const sv = cls("UIScrollView").alloc().init();' + NL + '  scrollView = sv;')
+          rep('    open = true;', '    open = true;' + NL + '    if (swipeUp) swipeUp.setEnabled_(false);' + NL + '    if (swipeDown) swipeDown.setEnabled_(false);')
+          rep('  panel = null; open = false;', '  panel = null; open = false; scrollView = null;' + NL + '  if (switchedOn) { if (swipeUp) swipeUp.setEnabled_(true); if (swipeDown) swipeDown.setEnabled_(true); }')
+          rep('  } catch (e) { logErr("heading", e); }', '  } catch (e) { logErr("heading", e); }' + NL + NL + '  // close button' + NL + '  try {' + NL + '    const xb = cls("UIButton").buttonWithType_(0);' + NL + '    xb.setFrame_([W - 44, 4, 40, 30]);' + NL + '    xb.setTitle_forState_("\\u2715", 0);' + NL + '    xb.setTag_(-1);' + NL + '    xb.addTarget_action_forControlEvents_(ctrl, "setTitle:", 1 << 6);' + NL + '    sv.addSubview_(xb);' + NL + '  } catch (e) { logErr("close button", e); }')
+          rep('  log("AppDrawer: hook installed");', '  log("AppDrawer: hook installed");' + NL + NL + '  hook("UIScrollView", "setContentOffset:animated:", (self, orig, pt, animated) => {' + NL + '    try {' + NL + '      if (scrollView && self.isEqual_(scrollView) && pt && pt[1] < -50) closeDrawer();' + NL + '    } catch (e) { logErr("scroll hook", e); }' + NL + '    orig(pt, animated);' + NL + '  });' + NL + '  log("AppDrawer: scroll hook installed");')
           rep('AppDrawer 0.3', 'AppDrawer 0.4')
           rep('ready 0.3', 'ready 0.4')
           open(p, 'w').write(s)
 
           pj = json.load(open('tweaks/AppDrawer/package.json'))
           pj['version'] = '0.4'
-          open('tweaks/AppDrawer/package.json', 'w').write(json.dumps(pj, ensure_ascii=False, indent=2) + '\n')
+          open('tweaks/AppDrawer/package.json', 'w').write(json.dumps(pj, ensure_ascii=False, indent=2) + NL)
 
           pj = json.load(open('tweaks/AppDrawer/package.json'))
           pj['script'] = open('tweaks/AppDrawer/tweak.js').read()
